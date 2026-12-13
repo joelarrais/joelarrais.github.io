@@ -859,7 +859,77 @@ var MAT1 = (function () {
     if (player || skipped) { cb(player); return; }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { ask(cb); }); else ask(cb);
   }
+
+  /* ---------- Voz de leitura: escolhe a voz portuguesa mais natural do aparelho ---------- */
+  var VOICE_KEY = 'mat1ano-voz';
+  var voiceCache = null;
+  function voiceScore(v) {
+    var n = (v.name || '') + ' ' + (v.voiceURI || ''), l = (v.lang || '').replace('_', '-').toLowerCase(), s = 0;
+    if (l.indexOf('pt-pt') === 0) s += 100; else if (l.indexOf('pt') === 0) s += 20; else return -1;
+    if (/natural|neural|online|wavenet|studio/i.test(n)) s += 60;            /* Edge/Windows: «Microsoft Raquel Online (Natural)» */
+    if (/premium|enhanced|melhorad|aprimorad|siri/i.test(n)) s += 50;        /* iPhone/iPad/Mac: «Joana (Melhorada)», «Catarina» */
+    if (/catarina|raquel|fernanda|duarte|joana/i.test(n)) s += 8;
+    if (/google/i.test(n)) s += 30;                                          /* Chrome/Android */
+    if (v.localService === false) s += 10;                                   /* vozes de rede costumam ser neurais */
+    if (/compact|espeak|mbrola|helia|robot|novelty/i.test(n)) s -= 45;       /* vozes antigas e robóticas */
+    return s;
+  }
+  function ptVoices() {
+    try {
+      var all = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+      return all.filter(function (v) { return voiceScore(v) >= 0; }).sort(function (a, b) { return voiceScore(b) - voiceScore(a); });
+    } catch (e) { return []; }
+  }
+  function bestVoice() {
+    var list = ptVoices(); if (!list.length) return null;
+    var want = null; try { want = localStorage.getItem(VOICE_KEY); } catch (e) { }
+    if (want) for (var i = 0; i < list.length; i++) if (list[i].voiceURI === want || list[i].name === want) return list[i];
+    return list[0];
+  }
+  function refreshVoice() { voiceCache = bestVoice(); }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    refreshVoice(); try { speechSynthesis.addEventListener('voiceschanged', refreshVoice); } catch (e) { }
+  }
+  /* Texto escrito -> texto falado (contas lidas como se dizem) */
+  function speechText(t) {
+    return String(t == null ? '' : t)
+      .replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, ' e ')
+      .replace(/(\d+)\.\s?º/g, '$1º').replace(/(\d+)\.\s?ª/g, '$1ª')
+      .replace(/(\d)\s*\+\s*(?=[\d?_□])/g, '$1 mais ').replace(/\+/g, ' mais ')
+      .replace(/(\d)\s*[−-]\s*(?=[\d?_□])/g, '$1 menos ').replace(/−/g, ' menos ')
+      .replace(/×/g, ' vezes ')
+      .replace(/=\s*(\?|_+|□)/g, ' é igual a quanto?').replace(/=/g, ' é igual a ')
+      .replace(/(mais|menos|vezes)\s*(\?|_+|□)/g, '$1 quanto').replace(/(^|\s)(\?|_+|□)(?=\s*(mais|menos|é igual))/g, '$1quanto')
+      .replace(/_+|□/g, ' quanto ')
+      .replace(/\s*→\s*/g, ', ').replace(/\s*·\s*/g, '. ')
+      .replace(/\s+/g, ' ').trim();
+  }
+  /* Fala por frases curtas: soa mais natural e evita o corte do Chrome em textos longos */
+  function say(t, opt) {
+    if (!('speechSynthesis' in window) || !t) return;
+    opt = opt || {};
+    try {
+      var ss = speechSynthesis; ss.cancel(); if (ss.paused) ss.resume();
+      if (!voiceCache) refreshVoice();
+      var v = voiceCache, txt = speechText(t);
+      var natural = v && voiceScore(v) >= 140;
+      var parts = txt.match(/[^.!?;:]+[.!?;:]*/g) || [txt];
+      parts.forEach(function (p) {
+        p = p.trim(); if (!p) return;
+        var u = new SpeechSynthesisUtterance(p);
+        if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'pt-PT';
+        u.rate = opt.rate || (natural ? 0.97 : 0.9); u.pitch = opt.pitch || (natural ? 1 : 1.08); u.volume = 1;
+        ss.speak(u);
+      });
+    } catch (e) { }
+  }
+  var VOICE = {
+    say: say, text: speechText, best: function () { if (!voiceCache) refreshVoice(); return voiceCache; }, list: ptVoices, score: voiceScore,
+    choose: function (uri) { try { if (uri) localStorage.setItem(VOICE_KEY, uri); else localStorage.removeItem(VOICE_KEY); } catch (e) { } refreshVoice(); },
+    available: function () { return !!('speechSynthesis' in window && (voiceCache || bestVoice())); }
+  };
   return {
+    voice: VOICE,
     GAMES: GAMES, BADGES: BADGES, SKILL_NAMES: SKILL_NAMES, ERR_LABELS: ERR_LABELS,
     get player() { return player; }, suffix: suffix, prog: prog, summary: summary,
     report: report, recordMisto: recordMisto, logAttempt: logAttempt, flushLogs: flushLogs, sync: sync, EXTRA_SKILLS: EXTRA_SKILLS,
@@ -1201,7 +1271,7 @@ function hintBody(a, op, b) {
   if (op === '+') {
     if (a + b <= 20) return `<p class="hint-text">Junta ${a} bolinhas azuis com ${b} cor de laranja na moldura do 10. ${a + b > 10 ? 'Primeiro enche a moldura até 10, depois junta o resto.' : 'Quantas são ao todo?'}</p>${dotsHTML([...Array(a).fill(''), ...Array(b).fill('b')])}`;
     const carry = (a % 10) + (b % 10) >= 10;
-    return `<p class="hint-text">Cada barra vale 10 e cada cubo vale 1. Junta as barras, depois os cubos.${carry ? ' Lembra-te: 10 cubos fazem uma barra!' : ''}</p><div class="hint-vis">${blocksHTML(a, '--bow-blue')}<span class="plus">+</span>${blocksHTML(b, '--bow-orange')}</div>`;
+    return `<p class="hint-text">Cada barra vale 10 e cada cubo vale 1. Junta as barras, depois os cubos.${carry ? ' Lembra-te, 10 cubos fazem uma barra!' : ''}</p><div class="hint-vis">${blocksHTML(a, '--bow-blue')}<span class="plus">+</span>${blocksHTML(b, '--bow-orange')}</div>`;
   }
   if (a <= 20) return `<p class="hint-text">Tens ${a} bolinhas na moldura. Tiramos ${b} (as riscadas). Quantas ficam?</p>${dotsHTML(Array.from({ length: a }, (_, i) => i >= a - b ? 'x' : ''))}`;
   const xT = Math.floor(b / 10), xO = b % 10, regroup = (a % 10) < xO;
@@ -1537,17 +1607,9 @@ async function demoLoop() {
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 /* ---------- Voz (síntese do navegador, português) ---------- */
 const VOX = (() => { try { return Object.assign({ voice: true }, JSON.parse(localStorage.getItem('mat1ano-definicoes') || '{}')); } catch (e) { return { voice: true }; } })();
-let ptVoice = null;
-function findPt() { try { const v = speechSynthesis.getVoices(); ptVoice = v.find(x => /^pt[-_]PT/i.test(x.lang)) || v.find(x => /^pt/i.test(x.lang)) || null; } catch (e) { } }
-if ('speechSynthesis' in window) { findPt(); try { speechSynthesis.addEventListener('voiceschanged', findPt); } catch (e) { } }
 function speak(t, force) {
   if (!('speechSynthesis' in window) || (!VOX.voice && !force) || !t) return;
-  try {
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(String(t).replace(/<[^>]+>/g, ' ').replace(/\+/g, ' mais ').replace(/−/g, ' menos ').replace(/=/g, ' é igual a '));
-    if (ptVoice) { u.voice = ptVoice; u.lang = ptVoice.lang; } else u.lang = 'pt-PT';
-    u.rate = .9; speechSynthesis.speak(u);
-  } catch (e) { }
+  MAT1.voice.say(t);
 }
 function renderVox() { $$('.vox').forEach(b => { b.style.opacity = VOX.voice ? '1' : '.45'; b.setAttribute('aria-pressed', VOX.voice ? 'true' : 'false'); }); }
 
@@ -1564,11 +1626,11 @@ function numLineF(min, max, jumps, marks) {
 function lineHint(a, op, b) {
   if (op === '+' && b < 10 && a % 10 + b > 10 && a + b <= 100) {
     const t = Math.ceil(a / 10) * 10, r1 = t - a, r2 = b - r1, min = Math.max(0, t - 10), max = Math.min(100, t + 10);
-    return `<p class="hint-text">Na reta: ${a} + ${b} = ${a} + ${r1} + ${r2}. Primeiro salta até ao ${t}, depois mais ${r2}.</p>${numLineF(min, max, [[a, t, '+' + r1], [t, a + b, '+' + r2]], [a, t])}`;
+    return `<p class="hint-text">Na reta, ${a} + ${b} = ${a} + ${r1} + ${r2}. Primeiro salta até ao ${t}, depois mais ${r2}.</p>${numLineF(min, max, [[a, t, '+' + r1], [t, a + b, '+' + r2]], [a, t])}`;
   }
   if (op === '−' && b < 10 && a % 10 < b && a > 10) {
     const t = Math.floor(a / 10) * 10, r1 = a - t, r2 = b - r1, min = Math.max(0, t - 10), max = Math.min(100, t + 10);
-    return `<p class="hint-text">Na reta: ${a} − ${b} = ${a} − ${r1} − ${r2}. Primeiro desce até ao ${t}, depois menos ${r2}.</p>${numLineF(min, max, [[a, t, '−' + r1], [t, a - b, '−' + r2]], [a, t])}`;
+    return `<p class="hint-text">Na reta, ${a} − ${b} = ${a} − ${r1} − ${r2}. Primeiro desce até ao ${t}, depois menos ${r2}.</p>${numLineF(min, max, [[a, t, '−' + r1], [t, a - b, '−' + r2]], [a, t])}`;
   }
   return '';
 }
@@ -1592,7 +1654,7 @@ function askEstimate() {
     };
     openModal(`<div class="est"><p class="eyebrow">Antes de fazer a conta</p><h2>${g.vals[0]} ${st.op} ${st.k} vai dar mais ou menos do que ${R}?</h2>
       <div class="sheet-foot"><button class="btn primary" type="button" data-action="est" data-v="more" data-focus>⬆️ Mais do que ${R}</button><button class="btn" type="button" data-action="est" data-v="less">⬇️ Menos do que ${R}</button></div></div>`, { label: 'Estimativa', dismiss: false });
-    speak(`Antes de fazer a conta: ${g.vals[0]} ${st.op} ${st.k} vai dar mais ou menos do que ${R}?`);
+    speak(`Antes de fazer a conta, ${g.vals[0]} ${st.op} ${st.k} vai dar mais ou menos do que ${R}?`);
   });
 }
 
