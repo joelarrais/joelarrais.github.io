@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jogos de Matemática</title>
+<meta name="description" content="Jogos de matemática, aprendizagens essenciais e guias de estudo para imprimir.">
+<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
+<style>
+  :root{--bg:#E9EFFA;--ink:#1A2252;--soft:#56618F;--card:#fff;--line:#CBD1E3}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;padding:32px 16px 48px;background:var(--bg);color:var(--ink);
+       font-family:"Baloo 2",system-ui,sans-serif;
+       background-image:radial-gradient(rgba(30,42,94,.08) 2px,transparent 2px);background-size:22px 22px}
+  .wrap{width:100%;max-width:760px;margin:0 auto}
+  header{text-align:center;margin-bottom:12px}
+  h1{font-size:clamp(34px,7vw,56px);margin:0 0 4px;line-height:1}
+  header p{margin:0;color:var(--soft);font-size:20px}
+  nav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:18px 0 8px}
+  nav a{color:var(--ink);text-decoration:none;font-weight:600;font-size:16px;padding:4px 14px;border-radius:999px;
+        background:var(--card);border:2px solid var(--line);box-shadow:0 2px 0 var(--line)}
+  nav a:hover{transform:translateY(-1px)}
+  section{margin-top:40px;scroll-margin-top:16px}
+  h2{font-size:clamp(26px,5vw,34px);margin:0 0 4px;line-height:1.1}
+  .lead{margin:0 0 18px;color:var(--soft);font-size:18px;line-height:1.35}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px}
+  .game{display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 16px;border-radius:24px;
+        text-decoration:none;color:#fff;font-weight:800;font-size:24px;text-align:center;line-height:1.1;transition:transform .12s}
+  .game:hover{transform:translateY(-3px)} .game:active{transform:translateY(2px)}
+  .game svg{width:64px;height:64px;margin-bottom:6px}
+  .game small{font-weight:600;font-size:16px;opacity:.92}
+  .f{background:#A9568F;box-shadow:0 6px 0 #5B2C4F}
+  .r{background:#EE5A1C;box-shadow:0 6px 0 #B13F0C}
+  .b{background:#1E9E6A;box-shadow:0 6px 0 #116343}
+  .card{display:flex;align-items:center;gap:16px;padding:18px 20px;border-radius:20px;background:var(--card);
+        border:2px solid var(--line);box-shadow:0 5px 0 var(--line);color:var(--ink);text-decoration:none}
+  a.card:hover{transform:translateY(-2px)}
+  .badge{flex:none;display:grid;place-items:center;width:64px;height:64px;border-radius:16px;color:#fff;
+         font-weight:800;font-size:26px;line-height:1}
+  .card h3{margin:0;font-size:22px;line-height:1.15}
+  .card p{margin:2px 0 0;color:var(--soft);font-size:16px;line-height:1.3}
+  .card .go{margin-left:auto;font-weight:800;font-size:28px;color:var(--soft)}
+  .list{display:grid;gap:16px}
+  .pdf .badge{background:#3A86E8}
+  .pdf .badge svg{width:34px;height:34px}
+  .card .txt{flex:1;min-width:0}
+  .actions{margin-left:auto;display:flex;gap:8px;justify-content:flex-end}
+  .btn{display:inline-block;padding:6px 14px;border-radius:999px;text-decoration:none;font-weight:800;font-size:16px;white-space:nowrap}
+  .btn.ver{background:#1A2252;color:#fff;box-shadow:0 3px 0 #0A0F2E}
+  .btn.dl{background:#fff;color:var(--ink);border:2px solid var(--line);box-shadow:0 3px 0 var(--line)}
+  .btn:hover{transform:translateY(-1px)}
+  footer{margin-top:44px;text-align:center;color:var(--soft);font-size:15px}
+  footer a{color:var(--ink)}
+  @media (max-width:520px){
+    .pdf{flex-wrap:wrap}
+    .pdf .actions{flex-basis:100%;margin-left:80px;justify-content:flex-start}
+    .badge{width:52px;height:52px;font-size:22px}
+    .pdf .actions{margin-left:68px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>Jogos de Matemática</h1>
+    <p>Jogar, aprender e treinar</p>
+    <nav aria-label="Secções">
+      <a href="#jogos">Jogos</a>
+      <a href="#aprendizagens">Aprendizagens essenciais</a>
+      <a href="#guias">Guias de estudo</a>
+    </nav>
+  </header>
+
+  <!-- ===== Jogos ===== -->
+  <section id="jogos">
+    <h2>Jogos</h2>
+    <p class="lead">Escolhe um jogo!</p>
+    <div class="grid">
+      <a class="game f" href="fabrica/">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 58V30l14-9v9l14-9v9l14-9V10h10v48z" fill="#fff"/><rect x="14" y="40" width="8" height="8" rx="2" fill="#A9568F"/><rect x="28" y="40" width="8" height="8" rx="2" fill="#A9568F"/><rect x="42" y="40" width="8" height="8" rx="2" fill="#A9568F"/></svg>
+        Fábrica dos Números<small>Brincar com os números</small>
+      </a>
+      <a class="game r" href="foguetao/">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4c10 8 14 20 14 32l-6 8H24l-6-8C18 24 22 12 32 4z" fill="#fff"/><circle cx="32" cy="26" r="6" fill="#EE5A1C"/><path d="M18 36l-8 10 10 2zM46 36l8 10-10 2z" fill="#fff"/><path d="M26 48h12l-6 12z" fill="#FFD23F"/></svg>
+        Foguetão das Contas<small>Contas até ao espaço</small>
+      </a>
+      <a class="game b" href="bip/">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4v8" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="5" r="4" fill="#fff"/><rect x="10" y="14" width="44" height="34" rx="10" fill="#fff"/><circle cx="24" cy="30" r="5" fill="#1E9E6A"/><circle cx="40" cy="30" r="5" fill="#1E9E6A"/><rect x="18" y="52" width="10" height="8" rx="3" fill="#fff"/><rect x="36" y="52" width="10" height="8" rx="3" fill="#fff"/></svg>
+        Missão Bip<small>Programar o robô</small>
+      </a>
+    </div>
+  </section>
+
+  <!-- ===== Aprendizagens essenciais ===== -->
+  <section id="aprendizagens">
+    <h2>Aprendizagens essenciais de Matemática</h2>
+    <p class="lead">Jogos organizados pelos temas das Aprendizagens Essenciais de cada ano, com progresso e medalhas.</p>
+    <div class="list">
+      <a class="card" href="mat1/">
+        <span class="badge" style="background:#E2463F;box-shadow:0 4px 0 #A82E28">1.º</span>
+        <span class="txt"><h3>1.º ano</h3><p>Números, cálculo, álgebra, geometria e medida, dados e o robô Bip</p></span>
+        <span class="go" aria-hidden="true">›</span>
+      </a>
+    </div>
+  </section>
+
+  <!-- ===== Guias de estudo ===== -->
+  <section id="guias">
+    <h2>Guias de estudo</h2>
+    <p class="lead">Fichas em PDF sobre temas específicos, para ver no ecrã, descarregar ou imprimir.</p>
+    <div class="list">
+      <div class="card pdf">
+        <span class="badge" style="box-shadow:0 4px 0 #1F5DAE"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 3h12l6 6v20H7z" fill="#fff"/><path d="M19 3v6h6" fill="#CFE0FA"/><path d="M11 15h10M11 20h10M11 25h6" stroke="#3A86E8" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+        <span class="txt"><h3>A Aventura da Tabuada</h3><p>Tabuadas do 2, 3, 4 e 5 numa viagem a Londres · 28 páginas</p></span>
+        <span class="actions"><a class="btn ver" href="guias/aventura-da-tabuada.pdf" target="_blank" rel="noopener">Abrir</a><a class="btn dl" href="guias/aventura-da-tabuada.pdf" download>Descarregar</a></span>
+      </div>
+      <div class="card pdf">
+        <span class="badge" style="box-shadow:0 4px 0 #1F5DAE"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 3h12l6 6v20H7z" fill="#fff"/><path d="M19 3v6h6" fill="#CFE0FA"/><path d="M11 15h10M11 20h10M11 25h6" stroke="#3A86E8" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+        <span class="txt"><h3>A Aventura das Frações</h3><p>Fichas para aprender e treinar · 3.º ano · 21 páginas</p></span>
+        <span class="actions"><a class="btn ver" href="guias/aventura-das-fracoes-3ano.pdf" target="_blank" rel="noopener">Abrir</a><a class="btn dl" href="guias/aventura-das-fracoes-3ano.pdf" download>Descarregar</a></span>
+      </div>
+      <div class="card pdf">
+        <span class="badge" style="box-shadow:0 4px 0 #1F5DAE"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 3h12l6 6v20H7z" fill="#fff"/><path d="M19 3v6h6" fill="#CFE0FA"/><path d="M11 15h10M11 20h10M11 25h6" stroke="#3A86E8" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+        <span class="txt"><h3>A Aventura da Programação</h3><p>Treino de lógica para pequenos programadores · 3.º ano · 22 páginas</p></span>
+        <span class="actions"><a class="btn ver" href="guias/aventura-da-programacao-3ano.pdf" target="_blank" rel="noopener">Abrir</a><a class="btn dl" href="guias/aventura-da-programacao-3ano.pdf" download>Descarregar</a></span>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <a href="/">Joel P. Arrais</a>
+  </footer>
+
+</div>
+</body>
+</html>
