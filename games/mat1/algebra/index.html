@@ -250,6 +250,7 @@ details.par input[type=checkbox]{width:22px;height:22px}
 .pair-box.done .psl{background:#fff;color:var(--ink)}
 .pair-keys{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:460px}
 .pair-keys .key{min-width:56px;height:56px}
+.scene{display:block;width:min(100%,360px);height:auto;margin:0 auto;filter:drop-shadow(0 6px 0 rgba(42,40,64,.12))}
 
 .train{display:flex;align-items:flex-end;gap:6px;flex-wrap:wrap;justify-content:center;padding:6px 8px 12px;border-bottom:6px solid #8A6A4A}
 .train svg.loco{width:84px;height:64px;flex:none}.ch .train svg.loco{width:56px;height:43px}
@@ -641,7 +642,77 @@ var MAT1 = (function () {
     if (player || skipped) { cb(player); return; }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { ask(cb); }); else ask(cb);
   }
+
+  /* ---------- Voz de leitura: escolhe a voz portuguesa mais natural do aparelho ---------- */
+  var VOICE_KEY = 'mat1ano-voz';
+  var voiceCache = null;
+  function voiceScore(v) {
+    var n = (v.name || '') + ' ' + (v.voiceURI || ''), l = (v.lang || '').replace('_', '-').toLowerCase(), s = 0;
+    if (l.indexOf('pt-pt') === 0) s += 100; else if (l.indexOf('pt') === 0) s += 20; else return -1;
+    if (/natural|neural|online|wavenet|studio/i.test(n)) s += 60;            /* Edge/Windows: «Microsoft Raquel Online (Natural)» */
+    if (/premium|enhanced|melhorad|aprimorad|siri/i.test(n)) s += 50;        /* iPhone/iPad/Mac: «Joana (Melhorada)», «Catarina» */
+    if (/catarina|raquel|fernanda|duarte|joana/i.test(n)) s += 8;
+    if (/google/i.test(n)) s += 30;                                          /* Chrome/Android */
+    if (v.localService === false) s += 10;                                   /* vozes de rede costumam ser neurais */
+    if (/compact|espeak|mbrola|helia|robot|novelty/i.test(n)) s -= 45;       /* vozes antigas e robóticas */
+    return s;
+  }
+  function ptVoices() {
+    try {
+      var all = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+      return all.filter(function (v) { return voiceScore(v) >= 0; }).sort(function (a, b) { return voiceScore(b) - voiceScore(a); });
+    } catch (e) { return []; }
+  }
+  function bestVoice() {
+    var list = ptVoices(); if (!list.length) return null;
+    var want = null; try { want = localStorage.getItem(VOICE_KEY); } catch (e) { }
+    if (want) for (var i = 0; i < list.length; i++) if (list[i].voiceURI === want || list[i].name === want) return list[i];
+    return list[0];
+  }
+  function refreshVoice() { voiceCache = bestVoice(); }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    refreshVoice(); try { speechSynthesis.addEventListener('voiceschanged', refreshVoice); } catch (e) { }
+  }
+  /* Texto escrito -> texto falado (contas lidas como se dizem) */
+  function speechText(t) {
+    return String(t == null ? '' : t)
+      .replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, ' e ')
+      .replace(/(\d+)\.\s?º/g, '$1º').replace(/(\d+)\.\s?ª/g, '$1ª')
+      .replace(/(\d)\s*\+\s*(?=[\d?_□])/g, '$1 mais ').replace(/\+/g, ' mais ')
+      .replace(/(\d)\s*[−-]\s*(?=[\d?_□])/g, '$1 menos ').replace(/−/g, ' menos ')
+      .replace(/×/g, ' vezes ')
+      .replace(/=\s*(\?|_+|□)/g, ' é igual a quanto?').replace(/=/g, ' é igual a ')
+      .replace(/(mais|menos|vezes)\s*(\?|_+|□)/g, '$1 quanto').replace(/(^|\s)(\?|_+|□)(?=\s*(mais|menos|é igual))/g, '$1quanto')
+      .replace(/_+|□/g, ' quanto ')
+      .replace(/\s*→\s*/g, ', ').replace(/\s*·\s*/g, '. ')
+      .replace(/\s+/g, ' ').trim();
+  }
+  /* Fala por frases curtas: soa mais natural e evita o corte do Chrome em textos longos */
+  function say(t, opt) {
+    if (!('speechSynthesis' in window) || !t) return;
+    opt = opt || {};
+    try {
+      var ss = speechSynthesis; ss.cancel(); if (ss.paused) ss.resume();
+      if (!voiceCache) refreshVoice();
+      var v = voiceCache, txt = speechText(t);
+      var natural = v && voiceScore(v) >= 140;
+      var parts = txt.match(/[^.!?;:]+[.!?;:]*/g) || [txt];
+      parts.forEach(function (p) {
+        p = p.trim(); if (!p) return;
+        var u = new SpeechSynthesisUtterance(p);
+        if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'pt-PT';
+        u.rate = opt.rate || (natural ? 0.97 : 0.9); u.pitch = opt.pitch || (natural ? 1 : 1.08); u.volume = 1;
+        ss.speak(u);
+      });
+    } catch (e) { }
+  }
+  var VOICE = {
+    say: say, text: speechText, best: function () { if (!voiceCache) refreshVoice(); return voiceCache; }, list: ptVoices, score: voiceScore,
+    choose: function (uri) { try { if (uri) localStorage.setItem(VOICE_KEY, uri); else localStorage.removeItem(VOICE_KEY); } catch (e) { } refreshVoice(); },
+    available: function () { return !!('speechSynthesis' in window && (voiceCache || bestVoice())); }
+  };
   return {
+    voice: VOICE,
     GAMES: GAMES, BADGES: BADGES, SKILL_NAMES: SKILL_NAMES, ERR_LABELS: ERR_LABELS,
     get player() { return player; }, suffix: suffix, prog: prog, summary: summary,
     report: report, recordMisto: recordMisto, logAttempt: logAttempt, flushLogs: flushLogs, sync: sync, EXTRA_SKILLS: EXTRA_SKILLS,
@@ -812,6 +883,64 @@ const ART = (() => {
       star5(74, 70, 22) + star5(410, 84, 18) + star5(54, 200, 14) + star5(428, 214, 16) +
       `<path d="M96 120q10-8 20 0M372 150q10-8 20 0" ${ln(3)} stroke="#E59AC0"/>`;
   };
+
+  /* ---- cenas «Para que serve este número?» (240×170): o número aparece no sítio onde se usa ---- */
+  const SC = {
+    bg: (sky, gnd) => `<rect x="2" y="2" width="236" height="166" rx="18" fill="${sky}"/><path d="M2 128h236v22a18 18 0 0 1-18 18H20A18 18 0 0 1 2 150Z" fill="${gnd}"/>`,
+    t: (x, y, t, sz, c = K, extra = '') => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${sz}" font-family="Lilita One, Arial Rounded MT Bold, sans-serif" fill="${c}" ${extra}>${t}</text>`
+  };
+  const SCENES = {
+    idade: n => { /* bolo com n velas */
+      const k = Math.max(1, Math.min(9, n)), w = 120, x0 = 120 - w / 2 + 10, gap = (w - 20) / Math.max(1, k - 1);
+      let c = ''; for (let i = 0; i < k; i++) { const x = k === 1 ? 120 : x0 + i * gap; c += `<rect x="${x - 4}" y="62" width="8" height="24" rx="3" ${s5(i % 2 ? B : P, 3)}/><path d="M${x} 46c6 6 5 13 0 14c-5-1-6-8 0-14Z" ${s5(Y, 2.5)}/>`; }
+      return SC.bg('#FDEBD3', '#F3C98F') + `<rect x="20" y="136" width="200" height="12" rx="5" ${s5('#C98A55', 4)}/>` +
+        `<rect x="54" y="${86 + 7}" width="132" height="46" rx="10" ${s5(D.P)}/><rect x="54" y="86" width="132" height="46" rx="10" ${s5('#F9B8D4')}/>` +
+        `<path d="M56 100q11 10 22 0t22 0t22 0t22 0t22 0t20 0" ${l5('#fff', 6)}/>` + c +
+        `<circle cx="200" cy="40" r="22" ${s5(Y, 4)}/>` + SC.t(200, 51, n, 30);
+    },
+    porta: n => { /* casa com placa de azulejo por cima da porta */
+      return SC.bg('#DDEFFA', '#BFD9A8') + `<path d="M40 70L120 22L200 70" ${s5(R)}/><rect x="52" y="66" width="136" height="72" rx="4" ${s5('#FFF6E0')}/>` +
+        `<rect x="66" y="82" width="28" height="26" rx="3" ${s5(S, 4)}/><path d="M80 82v26M66 95h28" ${l5(K, 3)}/>` +
+        `<rect x="146" y="82" width="28" height="26" rx="3" ${s5(S, 4)}/><path d="M160 82v26M146 95h28" ${l5(K, 3)}/>` +
+        `<rect x="104" y="92" width="32" height="46" rx="4" ${s5(G)}/><circle cx="128" cy="117" r="3" fill="${K}"/>` +
+        `<rect x="98" y="60" width="44" height="28" rx="5" ${s5('#fff', 4)}/><rect x="102" y="64" width="36" height="20" rx="3" fill="none" stroke="${B}" stroke-width="2.5"/>` + SC.t(120, 81, n, 19, B);
+    },
+    camisola: n => { /* camisola de futebol vista de costas */
+      return SC.bg('#E3F3E5', '#9FD39A') + `<path d="M120 14v12" ${l5(K, 4)}/><path d="M104 26q16-10 32 0" ${l5(K, 4)}/>` +
+        `<path d="M92 30l-40 18 12 30 16-7v66h80V71l16 7 12-30-40-18c-4 10-14 14-28 14s-24-4-28-14Z" ${s5(R)}/>` +
+        `<path d="M92 30c4 10 14 14 28 14s24-4 28-14" ${l5('#fff', 5)}/><path d="M80 71v66M160 71v66" ${l5(D.R, 4)}/>` + SC.t(120, 118, n, n > 9 ? 50 : 58, '#fff', `stroke="${K}" stroke-width="3" paint-order="stroke"`);
+    },
+    'página': n => { /* livro aberto com o número da página no canto */
+      let l = ''; for (let i = 0; i < 6; i++) l += `<path d="M${40} ${50 + i * 13}h${56 - (i === 5 ? 20 : 0)}M${144} ${50 + i * 13}h${56 - (i === 2 ? 22 : 0)}" ${l5('#B9C0D6', 4)}/>`;
+      return SC.bg('#EEE8FB', '#CFC2F1') + `<path d="M24 34q48-12 96 6q48-18 96-6v110q-48-12-96 6q-48-18-96-6Z" ${s5(V)}/>` +
+        `<path d="M30 30q46-10 90 8v104q-44-16-90-8Z" ${s5('#fff', 4)}/><path d="M210 30q-46-10-90 8v104q44-16 90-8Z" ${s5('#fff', 4)}/>` + l +
+        `<circle cx="188" cy="124" r="16" ${s5(Y, 3.5)}/>` + SC.t(188, 131, n, n > 9 ? 18 : 21);
+    },
+    autocarro: n => { /* frente do autocarro com o número da carreira */
+      return SC.bg('#DDEFFA', '#C9CEDF') + `<path d="M2 140h236" ${l5('#fff', 4)} stroke-dasharray="18 14"/>` +
+        `<rect x="62" y="20" width="116" height="118" rx="16" ${s5(Y)}/><rect x="74" y="28" width="92" height="24" rx="5" ${s5(K, 3)}/>` + SC.t(120, 48, n, 21, '#FFB23E') +
+        `<rect x="72" y="58" width="96" height="44" rx="6" ${s5(S, 4)}/><circle cx="84" cy="118" r="8" ${s5('#fff', 3.5)}/><circle cx="156" cy="118" r="8" ${s5('#fff', 3.5)}/>` +
+        `<rect x="104" y="112" width="32" height="10" rx="3" ${s5(D.Y, 3)}/><rect x="70" y="136" width="20" height="16" rx="4" ${s5(K, 3)}/><rect x="150" y="136" width="20" height="16" rx="4" ${s5(K, 3)}/>`;
+    },
+    dia: n => { /* folha de calendário */
+      return SC.bg('#FDEAEA', '#F4C1BE') + `<rect x="66" y="${30 + 7}" width="108" height="112" rx="12" ${s5(D.W)}/><rect x="66" y="30" width="108" height="112" rx="12" ${s5('#fff')}/>` +
+        `<path d="M66 42a12 12 0 0 1 12-12h84a12 12 0 0 1 12 12v18H66Z" ${s5(R)}/><path d="M92 22v18M148 22v18" ${l5(K, 6)}/>` + SC.t(120, 124, n, 54);
+    },
+    lugar: n => { /* roseta de prémio da corrida */
+      return SC.bg('#FFF4CF', '#F3DB8A') + `<path d="M30 140V26" ${l5(K, 5)}/>` + [0, 1, 2, 3].map(r => [0, 1, 2].map(c => `<rect x="${32 + c * 14}" y="${28 + r * 12}" width="14" height="12" fill="${(r + c) % 2 ? K : '#fff'}"/>`).join('')).join('') +
+        `<rect x="32" y="28" width="42" height="48" fill="none" stroke="${K}" stroke-width="4"/>` +
+        `<path d="M118 100l-18 52 14-6 8 12 8-34ZM142 100l18 52-14-6-8 12-8-34Z" ${s5(B, 4)}/>` +
+        Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return `<circle cx="${(140 + 44 * Math.cos(a)).toFixed(1)}" cy="${(74 + 44 * Math.sin(a)).toFixed(1)}" r="12" ${s5(B, 4)}/>`; }).join('') +
+        `<circle cx="140" cy="74" r="40" ${s5(B, 4)}/><circle cx="140" cy="74" r="30" ${s5('#fff', 4)}/>` + SC.t(140, 88, n + '.º', 34);
+    },
+    quantas: n => { /* cesto com n maçãs */
+      const pos = [[84, 76], [112, 76], [140, 76], [168, 76], [98, 52], [126, 52], [154, 52], [112, 28], [140, 28]].slice(0, Math.max(1, Math.min(9, n)));
+      return SC.bg('#E3F3E5', '#BFD9A8') + pos.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="13" ${s5(R, 4)}/><path d="M${x} ${y - 13}q2-7 7-9" ${l5(K, 3)}/><path d="M${x - 6} ${y - 5}a8 8 0 0 1 6-4" ${l5('#fff', 3)}/>`).join('') +
+        `<path d="M58 86h124l-14 52H72Z" ${s5('#C98A55')}/><path d="M64 104h112M68 120h104" ${l5('#8A5A2E', 4)}/>` +
+        `<path d="M184 98l26-10 8 22-26 10Z" ${s5('#fff', 3.5)}/><circle cx="188" cy="104" r="3" fill="${K}"/>` + SC.t(204, 108, n, 18, K, 'transform="rotate(-20 204 102)"');
+    }
+  };
+  const scene = (k, n, label) => SCENES[k] ? `<svg class="scene" viewBox="0 0 240 170" role="img" aria-label="${label || ''}">${SCENES[k](n)}</svg>` : '';
   const hero = id => H[id] ? svg('0 0 480 300', H[id](), 'hero') : '';
   /* locomotiva virada para a esquerda (a frente do comboio) */
   const loco = () => svg('0 0 84 64', `<rect x="6" y="26" width="52" height="26" rx="6" ${st(V)}/><rect x="44" y="8" width="34" height="44" rx="5" ${st(V)}/><rect x="51" y="15" width="20" height="15" rx="3" ${st(S, 2.5)}/><rect x="14" y="10" width="11" height="18" rx="2" ${st('#5B5F7A', 2.5)}/><path d="M6 46L1 52h12" ${ln(3)}/><circle cx="20" cy="54" r="8" ${st('#5B5F7A', 2.5)}/><circle cx="58" cy="54" r="8" ${st('#5B5F7A', 2.5)}/><circle cx="10" cy="36" r="3.5" ${st(Y, 2)}/>`, 'loco');
@@ -825,7 +954,7 @@ const ART = (() => {
   };
   const medal = (glyph, col, on, txt) => svg('0 0 64 64', `<path d="M20 2h10l4 14h-10ZM44 2H34l-4 14h10Z" fill="${on ? col : '#C9CEDF'}" stroke="${K}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="32" cy="38" r="22" fill="${on ? '#FFE07A' : '#E3E7F2'}" stroke="${K}" stroke-width="3"/><circle cx="32" cy="38" r="16" fill="${on ? W : '#F3F5FA'}" stroke="${K}" stroke-width="2"/>` +
     (I[glyph] ? `<svg x="19" y="25" width="26" height="26" viewBox="0 0 100 100">${I[glyph]}</svg>` : txt ? `<text x="32" y="45" text-anchor="middle" font-size="${txt.length > 2 ? 14 : 18}" font-family="Lilita One, sans-serif" fill="${K}">${txt}</text>` : `<g transform="translate(14.4 19.9) scale(.55)">${GL[glyph] || ''}</g>`), on ? 'medal' : 'medal off');
-  return { icon, iconAt, ui, hero, loco, medal, has: k => !!I[k] };
+  return { icon, iconAt, ui, hero, loco, medal, scene, has: k => !!I[k] };
 })();
 
 /* Kit partilhado dos jogos de Matemática do 1.º ano (Oficina, Comboio & Balança, Ateliê, Detetive) */
@@ -947,17 +1076,9 @@ const sfx = (() => {
 })();
 
 /* ---------- voz (síntese do navegador, português) ---------- */
-let VOICE = null;
-function findVoice() { try { const v = speechSynthesis.getVoices(); VOICE = v.find(x => /^pt[-_]PT/i.test(x.lang)) || v.find(x => /^pt/i.test(x.lang)) || null; } catch (e) { } }
-if ('speechSynthesis' in window) { findVoice(); try { speechSynthesis.addEventListener('voiceschanged', findVoice); } catch (e) { } }
 function speak(t, force) {
   if (!('speechSynthesis' in window) || (!SET.voice && !force) || !t) return;
-  try {
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(strip(t).replace(/(\d+)\.º/g, '$1º').replace(/\+/g, ' mais ').replace(/−/g, ' menos ').replace(/=/g, ' é igual a ').replace(/_/g, ' quanto '));
-    if (VOICE) { u.voice = VOICE; u.lang = VOICE.lang; } else u.lang = 'pt-PT';
-    u.rate = .9; speechSynthesis.speak(u);
-  } catch (e) { }
+  MAT1.voice.say(strip(t));
 }
 
 /* ---------- confetti ---------- */
@@ -1459,11 +1580,11 @@ function cross(n, ask, showAll) {
 }
 const fruit = (a, b, em) => `<span class="story">${many(em, a)}<b>+</b>${many(em, b)}</span>`;
 const CONJ = [
-  ['Par + par dá sempre par.', true, () => { const a = 2 * rnd(1, 5), b = 2 * rnd(1, 5); return [`${a} + ${b} = ${a + b}`, true]; }, 'Experimenta: 2 + 4 = 6, 6 + 8 = 14… dá sempre par.'],
+  ['Par + par dá sempre par.', true, () => { const a = 2 * rnd(1, 5), b = 2 * rnd(1, 5); return [`${a} + ${b} = ${a + b}`, true]; }, 'Experimenta. 2 + 4 = 6 e 6 + 8 = 14… dá sempre par.'],
   ['Ímpar + ímpar dá sempre ímpar.', false, () => { const a = 2 * rnd(0, 4) + 1, b = 2 * rnd(0, 4) + 1; return [`${a} + ${b} = ${a + b}`, false]; }, 'Não! 3 + 5 = 8, e 8 é par.'],
-  ['Somar 0 não muda o número.', true, () => { const a = rnd(1, 20); return [`${a} + 0 = ${a}`, true]; }, 'É verdade: 7 + 0 = 7.'],
+  ['Somar 0 não muda o número.', true, () => { const a = rnd(1, 20); return [`${a} + 0 = ${a}`, true]; }, 'É verdade, 7 + 0 = 7.'],
   ['Somar dá sempre um número maior.', false, () => { const a = rnd(2, 15), b = pick([0, rnd(1, 5)]); return [`${a} + ${b} = ${a + b}`, b > 0]; }, 'Nem sempre! 5 + 0 = 5: fica igual.'],
-  ['Trocar a ordem das parcelas dá o mesmo resultado.', true, () => { const a = rnd(1, 9), b = rnd(1, 9); return [`${a} + ${b} = ${b} + ${a} = ${a + b}`, true]; }, 'É verdade: 3 + 5 = 5 + 3.'],
+  ['Trocar a ordem das parcelas dá o mesmo resultado.', true, () => { const a = rnd(1, 9), b = rnd(1, 9); return [`${a} + ${b} = ${b} + ${a} = ${a + b}`, true]; }, 'É verdade, 3 + 5 = 5 + 3.'],
   ['Um número mais ele próprio dá sempre par.', true, () => { const a = rnd(1, 10); return [`${a} + ${a} = ${2 * a}`, true]; }, 'É verdade: os dobros são sempre pares.'],
   ['Tirar dá sempre um número mais pequeno.', false, () => { const a = rnd(3, 15), b = pick([0, rnd(1, 3)]); return [`${a} − ${b} = ${a - b}`, b > 0]; }, 'Nem sempre! 7 − 0 = 7: fica igual.'],
   ['Somar 10 só muda as dezenas.', true, () => { const a = rnd(1, 80); return [`${a} + 10 = ${a + 10}`, true]; }, 'É verdade: as unidades ficam iguais.']
@@ -1594,15 +1715,15 @@ const ACTS = [
       }
       if (l === 2) {
         const t = i % 3;
-        if (t === 0) { const c = rnd(1, Math.min(4, s - 1)); return Q.num(`Completa a balança: ${a} + ${b} = ? + ${c}`, balance(`${a} + ${b}`, `<span class="qq">?</span> + ${c}`), s - c, { key: 'cp' + a + b + c, rep: 'balanca', hint: `<p>Do lado esquerdo há ${s}. Quanto falta juntar a ${c} para dar ${s}?</p>` + tf(c, { s: 30, n2: s - c }), explain: `${a} + ${b} = ${s - c} + ${c}` }); }
-        if (t === 1) return Q.num(`Completa: ${a} + ${b} = ${b} + ?`, balance(`${a} + ${b}`, `${b} + <span class="qq">?</span>`), a, { key: 'co' + a + b, rep: 'balanca', hint: '<p>Trocar a ordem das parcelas não muda o resultado.</p>', explain: `${a} + ${b} = ${b} + ${a}` });
+        if (t === 0) { const c = rnd(1, Math.min(4, s - 1)); return Q.num(`Completa a balança.<br>${a} + ${b} = ? + ${c}`, balance(`${a} + ${b}`, `<span class="qq">?</span> + ${c}`), s - c, { key: 'cp' + a + b + c, rep: 'balanca', hint: `<p>Do lado esquerdo há ${s}. Quanto falta juntar a ${c} para dar ${s}?</p>` + tf(c, { s: 30, n2: s - c }), explain: `${a} + ${b} = ${s - c} + ${c}` }); }
+        if (t === 1) return Q.num(`Completa a igualdade.<br>${a} + ${b} = ${b} + ?`, balance(`${a} + ${b}`, `${b} + <span class="qq">?</span>`), a, { key: 'co' + a + b, rep: 'balanca', hint: '<p>Trocar a ordem das parcelas não muda o resultado.</p>', explain: `${a} + ${b} = ${b} + ${a}` });
         const x = rnd(1, 15); return Q.num(`Completa: ? + 0 = ${x}`, balance(`<span class="qq">?</span> + 0`, String(x)), x, { key: 'z' + x, rep: 'balanca', hint: '<p>Juntar 0 não muda nada.</p>', explain: `${x} + 0 = ${x}` });
       }
       if (l === 4) {
         const t = i % 3;
         if (t === 0) {
           const tot = rnd(6, 15), p1 = rnd(1, tot - 1), ans = tot - p1;
-          return Q.num(`Equilibra a balança: ${tot} = ${p1} + ?`, balance(String(tot), `${p1} + <span class="qq">?</span>`), ans, {
+          return Q.num(`Equilibra a balança.<br>${tot} = ${p1} + ?`, balance(String(tot), `${p1} + <span class="qq">?</span>`), ans, {
             key: 'inv' + tot + p1, rep: 'balanca', meta: { altOpAns: tot + p1 },
             hint: tf(p1, { s: 30, n2: ans }) + `<p>O sinal = quer dizer «vale o mesmo». Quanto falta a ${p1} para valer ${tot}?</p>`,
             explain: `${tot} = ${p1} + ${ans}`
@@ -1610,14 +1731,14 @@ const ACTS = [
         }
         if (t === 1) {
           const m = rnd(7, 14), sub = rnd(2, m - 3), val = m - sub, c = rnd(1, val - 1), ans = val - c;
-          return Q.num(`Equilibra a balança: ${m} − ${sub} = ? + ${c}`, balance(`${m} − ${sub}`, `<span class="qq">?</span> + ${c}`), ans, {
+          return Q.num(`Equilibra a balança.<br>${m} − ${sub} = ? + ${c}`, balance(`${m} − ${sub}`, `<span class="qq">?</span> + ${c}`), ans, {
             key: 'mix' + m + sub + c, rep: 'balanca',
-            hint: `<p>Primeiro calcula o lado esquerdo: ${m} − ${sub} = ${val}. Agora, quanto mais ${c} dá ${val}?</p>`,
+            hint: `<p>Primeiro calcula o lado esquerdo. ${m} − ${sub} = ${val}. Agora, quanto mais ${c} dá ${val}?</p>`,
             explain: `${m} − ${sub} = ${val}, e ${ans} + ${c} = ${val}.`
           });
         }
         const c1 = rnd(2, 5), c2 = rnd(1, 4), rhs = c1 + c2, ans = rnd(1, 5), start = rhs + ans;
-        return Q.num(`Equilibra a balança: ${start} − ? = ${c1} + ${c2}`, balance(`${start} − <span class="qq">?</span>`, `${c1} + ${c2}`), ans, {
+        return Q.num(`Equilibra a balança.<br>${start} − ? = ${c1} + ${c2}`, balance(`${start} − <span class="qq">?</span>`, `${c1} + ${c2}`), ans, {
           key: 'subb' + start + rhs, rep: 'balanca',
           hint: `<p>O lado direito vale ${c1} + ${c2} = ${rhs}. Quanto tiras a ${start} para ficar ${rhs}?</p>`,
           explain: `${start} − ${ans} = ${rhs} = ${c1} + ${c2}.`

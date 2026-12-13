@@ -347,6 +347,14 @@ button.num{box-shadow:0 2px 0 var(--ink)}
 .p-blk.p-bad{background:#FEE2E2;border-color:#C0392B}
 .p-goal{display:grid;place-items:center;font-size:34px;line-height:1}
 
+/* v4: a cena ocupa a largura do cartão (a vista de lado ficava com 0 px) e seta de direção do Bip bem visível */
+#posVis{width:100%;display:flex;justify-content:center}
+.p-side{flex:0 0 auto}
+.p-dir{position:absolute;top:3%;left:50%;transform:translateX(-50%);width:30%;height:20%;z-index:2;display:block;animation:pdir 1.6s ease-in-out infinite}
+.p-dir svg{width:100%;height:100%}
+.p-cell .p-bot{margin-top:12%}
+@keyframes pdir{50%{transform:translate(-50%,-3px)}}
+
 </style>
 </head>
 <body>
@@ -931,7 +939,77 @@ var MAT1 = (function () {
     if (player || skipped) { cb(player); return; }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { ask(cb); }); else ask(cb);
   }
+
+  /* ---------- Voz de leitura: escolhe a voz portuguesa mais natural do aparelho ---------- */
+  var VOICE_KEY = 'mat1ano-voz';
+  var voiceCache = null;
+  function voiceScore(v) {
+    var n = (v.name || '') + ' ' + (v.voiceURI || ''), l = (v.lang || '').replace('_', '-').toLowerCase(), s = 0;
+    if (l.indexOf('pt-pt') === 0) s += 100; else if (l.indexOf('pt') === 0) s += 20; else return -1;
+    if (/natural|neural|online|wavenet|studio/i.test(n)) s += 60;            /* Edge/Windows: «Microsoft Raquel Online (Natural)» */
+    if (/premium|enhanced|melhorad|aprimorad|siri/i.test(n)) s += 50;        /* iPhone/iPad/Mac: «Joana (Melhorada)», «Catarina» */
+    if (/catarina|raquel|fernanda|duarte|joana/i.test(n)) s += 8;
+    if (/google/i.test(n)) s += 30;                                          /* Chrome/Android */
+    if (v.localService === false) s += 10;                                   /* vozes de rede costumam ser neurais */
+    if (/compact|espeak|mbrola|helia|robot|novelty/i.test(n)) s -= 45;       /* vozes antigas e robóticas */
+    return s;
+  }
+  function ptVoices() {
+    try {
+      var all = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+      return all.filter(function (v) { return voiceScore(v) >= 0; }).sort(function (a, b) { return voiceScore(b) - voiceScore(a); });
+    } catch (e) { return []; }
+  }
+  function bestVoice() {
+    var list = ptVoices(); if (!list.length) return null;
+    var want = null; try { want = localStorage.getItem(VOICE_KEY); } catch (e) { }
+    if (want) for (var i = 0; i < list.length; i++) if (list[i].voiceURI === want || list[i].name === want) return list[i];
+    return list[0];
+  }
+  function refreshVoice() { voiceCache = bestVoice(); }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    refreshVoice(); try { speechSynthesis.addEventListener('voiceschanged', refreshVoice); } catch (e) { }
+  }
+  /* Texto escrito -> texto falado (contas lidas como se dizem) */
+  function speechText(t) {
+    return String(t == null ? '' : t)
+      .replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, ' e ')
+      .replace(/(\d+)\.\s?º/g, '$1º').replace(/(\d+)\.\s?ª/g, '$1ª')
+      .replace(/(\d)\s*\+\s*(?=[\d?_□])/g, '$1 mais ').replace(/\+/g, ' mais ')
+      .replace(/(\d)\s*[−-]\s*(?=[\d?_□])/g, '$1 menos ').replace(/−/g, ' menos ')
+      .replace(/×/g, ' vezes ')
+      .replace(/=\s*(\?|_+|□)/g, ' é igual a quanto?').replace(/=/g, ' é igual a ')
+      .replace(/(mais|menos|vezes)\s*(\?|_+|□)/g, '$1 quanto').replace(/(^|\s)(\?|_+|□)(?=\s*(mais|menos|é igual))/g, '$1quanto')
+      .replace(/_+|□/g, ' quanto ')
+      .replace(/\s*→\s*/g, ', ').replace(/\s*·\s*/g, '. ')
+      .replace(/\s+/g, ' ').trim();
+  }
+  /* Fala por frases curtas: soa mais natural e evita o corte do Chrome em textos longos */
+  function say(t, opt) {
+    if (!('speechSynthesis' in window) || !t) return;
+    opt = opt || {};
+    try {
+      var ss = speechSynthesis; ss.cancel(); if (ss.paused) ss.resume();
+      if (!voiceCache) refreshVoice();
+      var v = voiceCache, txt = speechText(t);
+      var natural = v && voiceScore(v) >= 140;
+      var parts = txt.match(/[^.!?;:]+[.!?;:]*/g) || [txt];
+      parts.forEach(function (p) {
+        p = p.trim(); if (!p) return;
+        var u = new SpeechSynthesisUtterance(p);
+        if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'pt-PT';
+        u.rate = opt.rate || (natural ? 0.97 : 0.9); u.pitch = opt.pitch || (natural ? 1 : 1.08); u.volume = 1;
+        ss.speak(u);
+      });
+    } catch (e) { }
+  }
+  var VOICE = {
+    say: say, text: speechText, best: function () { if (!voiceCache) refreshVoice(); return voiceCache; }, list: ptVoices, score: voiceScore,
+    choose: function (uri) { try { if (uri) localStorage.setItem(VOICE_KEY, uri); else localStorage.removeItem(VOICE_KEY); } catch (e) { } refreshVoice(); },
+    available: function () { return !!('speechSynthesis' in window && (voiceCache || bestVoice())); }
+  };
   return {
+    voice: VOICE,
     GAMES: GAMES, BADGES: BADGES, SKILL_NAMES: SKILL_NAMES, ERR_LABELS: ERR_LABELS,
     get player() { return player; }, suffix: suffix, prog: prog, summary: summary,
     report: report, recordMisto: recordMisto, logAttempt: logAttempt, flushLogs: flushLogs, sync: sync, EXTRA_SKILLS: EXTRA_SKILLS,
@@ -1354,15 +1432,12 @@ const sfx={
 
 /* ---------- voz (só aparece se houver voz portuguesa) ---------- */
 function ptVoice(){
-  try{const v=window.speechSynthesis.getVoices();return v.find(x=>/^pt[-_]PT/i.test(x.lang))||v.find(x=>/^pt/i.test(x.lang))||null;}catch(e){return null;}
+  try{return MAT1.voice.best();}catch(e){return null;}
 }
 function refreshSpeak(){$('#btnSpeak').hidden=!('speechSynthesis' in window&&ptVoice());}
 function speak(){
   try{
-    const ss=window.speechSynthesis;ss.cancel();
-    const u=new SpeechSynthesisUtterance($('#bubble').textContent),v=ptVoice();
-    if(v){u.voice=v;u.lang=v.lang;}else u.lang='pt-PT';
-    u.rate=.92;ss.speak(u);
+    MAT1.voice.say($('#bubble').textContent);
   }catch(e){}
 }
 
@@ -1382,7 +1457,7 @@ const use_ = id => `<svg viewBox="0 0 100 100" aria-hidden="true"><use href="#${
 const TOP = { frente: [1, 0, 'à frente do Bip'], atras: [1, 2, 'atrás do Bip'], esq: [0, 1, 'à esquerda do Bip'], dir: [2, 1, 'à direita do Bip'] };
 function topScene(rel, extra) {
   const cells = Array(9).fill('');
-  cells[4] = `<span class="p-bot">${use_('s-bot')}</span>`;
+  cells[4] = `<span class="p-dir" aria-hidden="true"><svg viewBox="0 0 40 30"><path d="M20 3L37 27H3Z" fill="#F7C531" stroke="#2A2840" stroke-width="4" stroke-linejoin="round"/></svg></span><span class="p-bot">${use_('s-bot')}</span>`;
   const basket = extra && extra.basket, crate = extra && extra.crate;
   if (crate != null) cells[crate] = use_('s-crate');
   if (basket != null) cells[basket] = '<span class="p-em">🧺</span>';
@@ -1418,7 +1493,7 @@ const DBG_CASES = [
 ];
 function dbgScene(c) {
   const cells = Array(9).fill('');
-  cells[c.start] = `<span class="p-bot">${use_('s-bot')}</span>`;
+  cells[c.start] = `<span class="p-dir" aria-hidden="true"><svg viewBox="0 0 40 30"><path d="M20 3L37 27H3Z" fill="#F7C531" stroke="#2A2840" stroke-width="4" stroke-linejoin="round"/></svg></span><span class="p-bot">${use_('s-bot')}</span>`;
   cells[c.goal] = `<span class="p-goal" aria-label="Meta">🏁</span>`;
   return `<div class="p-top" role="img" aria-label="Tapete com o Bip e a meta">${cells.map((v, i) => `<div class="p-cell">${v}</div>`).join('')}</div>`;
 }
@@ -1487,7 +1562,7 @@ function nextPos() {
   sayPos(q.text);
 }
 function sayPos(t) {
-  try { if (!('speechSynthesis' in window)) return; const ss = speechSynthesis; ss.cancel(); const u = new SpeechSynthesisUtterance(t), v = ptVoice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'pt-PT'; u.rate = .92; ss.speak(u); } catch (e) { }
+  MAT1.voice.say(t);
 }
 function logPos(ok) {
   if (MAT1.logAttempt && P_.q) {
