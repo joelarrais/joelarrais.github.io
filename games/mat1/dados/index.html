@@ -259,16 +259,18 @@ details.par input[type=checkbox]{width:22px;height:22px}
 .picto th small{font-size:15px;color:var(--soft)}
 .picto td{padding:4px 8px;font-size:28px;line-height:1;min-width:120px}
 .picto td span{display:inline-block;width:34px;text-align:center}
+.picto.build{margin:0 auto}
+.picto.build td:not(.pm){min-width:230px}
 .picto.build td.pm{white-space:nowrap;min-width:0}
-.picto.build .key{width:56px;height:52px;font-size:30px;margin-left:6px}
+.picto.build .key{display:inline-grid;vertical-align:middle;width:56px;height:52px;font-size:30px;margin-left:6px}
 .leg{margin:6px 0 0;font-size:16px;color:var(--soft);text-align:left}
 .dots{display:flex;gap:18px;align-items:flex-end;justify-content:center;border-bottom:3px solid var(--ink);padding:0 10px}
 .dots .col{display:flex;flex-direction:column;align-items:center;min-width:64px}
-.dots .stk{display:flex;flex-direction:column-reverse;gap:4px;min-height:calc(var(--r) * 26px)}
-.dots .stk i{width:22px;height:22px;border-radius:50%;background:var(--blue);border:2px solid #1D4A9E}
+.dots .dstk{display:flex;flex-direction:column-reverse;gap:4px;min-height:calc(var(--r) * 26px)}
+.dots .dstk i{width:22px;height:22px;border-radius:50%;background:var(--blue);border:2px solid #1D4A9E}
 .dots b{font-size:30px;margin-top:4px}.dots small{font-size:14px;color:var(--soft);margin-bottom:4px}
 .tally{display:inline-flex;gap:8px;align-items:center;min-height:50px}
-.ttab{border-collapse:separate;border-spacing:0;background:#fff;border:3px solid var(--line);border-radius:16px;overflow:hidden;font-size:20px}
+.ttab{margin:0 auto;border-collapse:separate;border-spacing:0;background:#fff;border:3px solid var(--line);border-radius:16px;overflow:hidden;font-size:20px}
 .ttab th{background:#F3F6FD;padding:6px 12px;font-size:17px}
 .ttab td{padding:4px 12px;border-top:2px solid var(--line);text-align:center}
 .ttab td:first-child{text-align:left;font-weight:700;white-space:nowrap}
@@ -276,12 +278,14 @@ details.par input[type=checkbox]{width:22px;height:22px}
 .ttab.reg .ch{min-height:60px;font-size:30px;padding:4px 14px;width:100%;justify-content:flex-start}
 .ttab.reg .ch small{font-size:16px}
 .ttab.reg td:last-child{min-width:200px;text-align:left}
+.alist-t{margin:0 0 6px;font-weight:800;font-size:17px;color:var(--soft);text-align:center}
+#ans>.graf{display:table;margin:0 auto}
 .alist{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;background:#fff;border:3px dashed var(--line);border-radius:16px;padding:8px}
 .alist span{font-size:36px;padding:2px 4px;border-radius:10px}
 .alist span.done{opacity:.25}
 .alist span.cur{background:var(--yellow);box-shadow:0 0 0 3px #C99A0E}
 .ch .graf{border:0;padding:0}
-.ch .dots{gap:8px}.ch .dots .col{min-width:40px}.ch .dots b{font-size:22px}.ch .dots .stk i{width:16px;height:16px}.ch .dots .stk{min-height:calc(var(--r) * 20px)}
+.ch .dots{gap:8px}.ch .dots .col{min-width:40px}.ch .dots b{font-size:22px}.ch .dots .dstk i{width:16px;height:16px}.ch .dots .dstk{min-height:calc(var(--r) * 20px)}
 @media (max-width:520px){.picto th{font-size:22px;padding-right:6px}.picto td{min-width:0;font-size:22px;padding:4px}.picto td span{width:24px}.picto.build .key{width:44px;height:44px;font-size:24px;margin-left:4px}.picto.build td:not(.pm){width:100%}}
 
 /* ---- Classificar: Tabela de Carroll 2x2 e Diagrama de Venn ---- */
@@ -305,6 +309,15 @@ details.par input[type=checkbox]{width:22px;height:22px}
 @keyframes crlpop{from{transform:scale(.6)}to{transform:scale(1)}}
 @media (max-width:520px){.crl-h{flex-direction:column;gap:2px}.crl-next{display:none}}
 .venn-emo{font-size:52px;line-height:1;font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif}
+@media (max-width:620px){
+  .choices:has(.graf){grid-template-columns:minmax(0,1fr)}
+  .ch .dots{gap:14px}.ch .dots .col{min-width:52px}
+  .ttab.reg td:last-child{min-width:96px}
+  .ttab.reg .ch{min-height:52px;font-size:24px;padding:4px 10px}
+  .ttab.reg .ch small{font-size:14px}
+  .picto.build td:not(.pm){min-width:0}
+  .picto.build th small{display:block;font-size:12px}
+}
 
 </style>
 </head>
@@ -1549,7 +1562,7 @@ function pictogram(d, o = {}) {
 }
 function dotplot(d, o = {}) {
   const max = Math.max(...d.c, 4);
-  return `<figure class="graf">${o.noTitle ? '' : `<figcaption>${esc(o.title || d.T.t)}</figcaption>`}<div class="dots" style="--r:${max}">${d.cats.map((k, j) => `<div class="col"><div class="stk">${'<i></i>'.repeat(d.c[j])}</div><b>${k[0]}</b><small>${k[1]}</small></div>`).join('')}</div>
+  return `<figure class="graf">${o.noTitle ? '' : `<figcaption>${esc(o.title || d.T.t)}</figcaption>`}<div class="dots" style="--r:${max}">${d.cats.map((k, j) => `<div class="col"><div class="dstk">${'<i></i>'.repeat(d.c[j])}</div><b>${k[0]}</b><small>${k[1]}</small></div>`).join('')}</div>
     ${o.noLegend ? '' : '<p class="leg">Legenda: ● = 1 aluno</p>'}${o.noFonte ? '' : `<p class="leg">Fonte: ${FONTE}</p>`}</figure>`;
 }
 function tally(n, big) {
@@ -1650,7 +1663,8 @@ function stepRegister(d, text) {
     mount(el, api) {
       let k = 0; const cnt = d.cats.map(() => 0);
       const draw = () => {
-        $('#vis').innerHTML = `<div class="alist">${list.map((j, i) => `<span class="${i < k ? 'done' : i === k ? 'cur' : ''}">${d.cats[j][0]}</span>`).join('')}</div>`;
+        const v = $('#vis'); v.hidden = false;
+        v.innerHTML = `<p class="alist-t">Respostas dos colegas</p><div class="alist">${list.map((j, i) => `<span class="${i < k ? 'done' : i === k ? 'cur' : ''}">${d.cats[j][0]}</span>`).join('')}</div>`;
         el.innerHTML = `<table class="ttab reg">${d.cats.map((c, j) => `<tr><td><button class="ch" type="button" data-r="${j}" aria-label="${c[1]}">${c[0]} <small>${c[1]}</small></button></td><td>${tally(cnt[j])}</td></tr>`).join('')}</table>`;
       };
       draw();
@@ -1660,7 +1674,7 @@ function stepRegister(d, text) {
         else { api.bad(); }
       });
     },
-    show(el) { el.innerHTML = tallyTable(d); $('#vis').innerHTML = ''; },
+    show(el) { el.innerHTML = tallyTable(d); const v = $('#vis'); v.innerHTML = ''; v.hidden = true; },
     solve(el) { return (async () => { for (const j of list) { el.querySelector(`[data-r="${j}"]`).click(); await new Promise(r => setTimeout(r, 5)); } })(); } };
 }
 function stepPicto(d, text) {
@@ -1756,7 +1770,7 @@ const ACTS = [
       const R = shuffle(['🐟', '🐙', '🐳', '🦀']).slice(0, rnd(2, 3));
       const O = ['🐶'];
       const vsvg = vennSVG('Tem asas', 'Nada na água', L, M, R, O);
-      if (i % 3 === 0) return Q.num('Quantos animais têm asas e também nadam na água?', vsvg, M.length, { key: 'vm' + M.length + L.length, rep: 'venn', hint: '<p>Os animais que têm as duas coisas ficam onde os dois círculos se juntam.</p>', explain: `No meio estão ${M.length} ${plural(M.length, 'animal', 'animais')}: têm asas e nadam.` });
+      if (i % 3 === 0) return Q.num('Quantos animais têm asas e também nadam na água?', vsvg, M.length, { key: 'vm' + M.length + L.length, rep: 'venn', hint: '<p>Os animais que têm as duas coisas ficam onde os dois círculos se juntam.</p>', explain: `No meio ${M.length === 1 ? 'está' : 'estão'} ${M.length} ${plural(M.length, 'animal', 'animais')}: têm asas e nadam.` });
       if (i % 3 === 1) return Q.num('Quantos animais têm asas ao todo?', vsvg, L.length + M.length, { key: 'vl' + L.length + M.length, rep: 'venn', hint: `<p>Conta TODOS os animais dentro do círculo vermelho: ${L.length} à esquerda + ${M.length} no meio.</p>`, explain: `${L.length} + ${M.length} = ${L.length + M.length} animais têm asas.` });
       const items = [
         ['🦆', 'pato (tem asas e nada)', 'mid', 'o pato'],
@@ -1764,7 +1778,7 @@ const ACTS = [
         ['🦋', 'borboleta (só tem asas, não nada)', 'left', 'a borboleta'],
         ['🐱', 'gato (nem tem asas nem nada)', 'out', 'o gato']
       ];
-      const [em, desc, ans, nome] = items[i % items.length];
+      const [em, desc, ans, nome] = pick(items);
       return Q.choice(`Onde colocas ${nome} no diagrama de Venn?`, `<div class="crl-tray"><span class="crl-cur"><span class="venn-emo">${em}</span></span><span class="crl-lbl">Onde fica ${nome}?</span></div>` + vennSVG('Tem asas', 'Nada na água', ['🦅'], ['🐧'], ['🐳'], ['🐶']), shuffle([
         { html: 'Só em «Tem asas»', ok: ans === 'left', txt: true },
         { html: 'No meio (os dois!)', ok: ans === 'mid', txt: true },
