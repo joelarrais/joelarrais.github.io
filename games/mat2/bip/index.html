@@ -2310,11 +2310,11 @@ GAME_DEFS.bip = (() => {
     if (o.key) b += keyI(4 + o.key[0] * U + U / 2 + 2, 4 + o.key[1] * U + U / 2);
     if (o.bot) {
       const { x, y, d } = o.bot, cx = 4 + x * U + U / 2, cy = 4 + y * U + U / 2;
-      b += `<g class="bot">${ART.iconAt('g_bip', cx - 25, cy - 25, 50)}<g transform="translate(${cx} ${cy}) rotate(${d * 90})"><path d="M0 -40l9 11h-18Z" ${stk(COL.R, 2.5)}/></g></g>`;
+      b += `<g class="bot" transform="rotate(${d * 90} ${cx} ${cy})">${ART.iconAt('g_bip', cx - 27, cy - 27, 54)}</g>`;
     }
     return svgBox(W, W, b, o.label || 'mundo do Bip', o.w || 360);
   }
-  const arrowOpt = d => svgBox(60, 60, `<g transform="translate(30 30) rotate(${d * 90})"><path d="M0 -22l14 16h-8v20h-12v-20h-8Z" ${stk(COL.R, 3)}/></g>`, DIRN[d], 64);
+  const arrowOpt = d => svgBox(60, 60, `<g transform="rotate(${d * 90} 30 30)">${ART.iconAt('g_bip', 6, 6, 48)}</g>`, 'virado ' + DIRN[d], 64);
   function randWorld(nObst) {
     for (let t = 0; t < 200; t++) {
       const cells = shuffle(range(0, N * N - 1)).map(k => [k % N, Math.floor(k / N)]);
@@ -2361,7 +2361,7 @@ GAME_DEFS.bip = (() => {
         el.addEventListener('keydown', e => { const pi = e.target.closest('.prog2 [data-i]'); if (pi && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pi.click(); } });
       },
       show(el) { const sol = w.sol, r = run(w.start, sol, w.obst || []); el.querySelector('.bwv').innerHTML = world({ ...w, bot: { x: r.x, y: r.y, d: r.d }, path: r.path }); el.querySelector('.prog2').innerHTML = sol.map(b => blk(b)).join(''); },
-      hint: `<p>Põe o dedo no Bip e segue a seta vermelha: é para onde ele está virado.</p>`
+      hint: `<p>Repara no bico amarelo do Bip: é para onde ele está virado.</p>`
     }, extra || {});
   }
   const ACTS = [
