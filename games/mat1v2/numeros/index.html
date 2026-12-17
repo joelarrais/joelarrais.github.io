@@ -847,8 +847,10 @@ var MAT1 = (function () {
   function serverReady() {
     if (LEGACY) return Promise.resolve(true);
     if (srvOk !== null) return Promise.resolve(srvOk);
-    try { var c = sessionStorage.getItem('mat-folha-v'); if (c) { srvOk = +c >= MINV; return Promise.resolve(srvOk); } } catch (e) { }
-    if (!srvWait) srvWait = getJSON({ action: 'versao' }).then(function (d) { var v = (d && +d.versao) || 1; srvOk = v >= MINV; try { sessionStorage.setItem('mat-folha-v', String(v)); } catch (e) { } return srvOk; }, function () { srvWait = null; return false; });
+    /* a versão fica guardada na sessão por URL da folha; uma versão antiga nunca fica guardada (pode ser atualizada a qualquer momento) */
+    var VK = 'mat-folha-v:' + SHEETS_URL.slice(-24);
+    try { var c = sessionStorage.getItem(VK); if (c && +c >= MINV) { srvOk = true; return Promise.resolve(true); } } catch (e) { }
+    if (!srvWait) srvWait = getJSON({ action: 'versao' }).then(function (d) { var v = (d && +d.versao) || 1; srvOk = v >= MINV; if (srvOk) { try { sessionStorage.setItem(VK, String(v)); } catch (e) { } } else { srvWait = null; srvOk = null; } return v >= MINV; }, function () { srvWait = null; return false; });
     return srvWait;
   }
   function sendNow_(p, s, game, beacon) {
@@ -900,6 +902,10 @@ var MAT1 = (function () {
       });
       if (d.errors) Object.keys(d.errors).forEach(function (k) { if ((d.errors[k] || 0) > (p.errors[k] || 0)) p.errors[k] = d.errors[k]; });
       ls(progKey(), p); return p;
+    }).then(function (p) {
+      /* envia o progresso que só está neste aparelho (ex.: jogado antes de a folha estar pronta) */
+      if (srvOk === true) { var q = prog(), s = summary(q); if (s.stars > 0) sendNow_(q, s, lastGame); }
+      return p;
     }).catch(function () { return null; });
   }
   var EMOJIS = ['🐶', '🐱', '🐰', '🦊', '🐼', '🦁', '🐸', '🐵', '🦄', '🐙', '🐢', '🦋', '🚀', '⚽', '🍓', '🍕', '🌈', '⭐', '🎈', '🌻', '🍦', '🚲', '🎸', '💎'];
