@@ -253,6 +253,36 @@ details.par input[type=checkbox]{width:22px;height:22px}
 .pair-keys .key{min-width:56px;height:56px}
 .scene{display:block;width:min(100%,360px);height:auto;margin:0 auto;filter:drop-shadow(0 6px 0 rgba(42,40,64,.12))}
 
+/* ---- 3.ª volta de design: palco do jogo ---- */
+#play{--ac:#3A86E8;--acd:#1F5FB4}
+#play .hud{background:color-mix(in srgb,var(--ac) 20%,#fff);border:3px solid color-mix(in srgb,var(--acd) 55%,var(--line));border-radius:24px;padding:8px 12px;box-shadow:0 5px 0 color-mix(in srgb,var(--acd) 40%,var(--line));background-image:radial-gradient(rgba(255,255,255,.6) 2px,transparent 2.4px);background-size:16px 16px}
+.prog{display:flex;align-items:center;gap:14px;justify-content:flex-end;min-width:220px}
+.trk{position:relative;flex:1;max-width:420px;height:14px;margin:18px 16px 10px;background:#fff;border:3px solid var(--ink);border-radius:999px}
+.trkf{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--ac);transition:width .5s cubic-bezier(.3,1.4,.5,1)}
+.trk i{position:absolute;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#fff;border:3px solid var(--ink);transform:none;transition:background .3s}
+.prog .trk i.ok{background:var(--go);border-color:var(--ink)}.prog .trk i.meh{background:var(--yellow);border-color:var(--ink)}.prog .trk i.now{transform:none;border-color:var(--ink)}
+.runner{position:absolute;top:50%;width:46px;height:46px;margin:-30px 0 0 -23px;background:#fff;border:3px solid var(--ink);border-radius:50%;display:grid;place-items:center;box-shadow:0 4px 0 var(--ink);transition:left .5s cubic-bezier(.3,1.4,.5,1);z-index:1}
+.runner svg.ic{width:34px;height:34px}
+.cnt{flex:none;font:400 26px var(--fd)}.cnt small{font-size:17px;color:var(--soft)}
+.streak{display:inline-flex;align-items:center;gap:6px;background:#FFF1E6;border:3px solid #EE5A1C;border-radius:999px;padding:4px 12px 4px 8px;font:700 16px var(--font);animation:pop .3s ease}
+.streak svg{width:24px;height:24px}.streak b{font:400 22px var(--fd)}
+#play .card{border-top-width:10px;border-top-color:var(--ac);border-color:var(--ink);position:relative}
+#play .ask{background:color-mix(in srgb,var(--ac) 12%,#fff);border-radius:20px;padding:10px 14px 10px 10px;margin:-4px -4px 8px}
+#play .ask .say{background:var(--ac);color:#fff}
+#play .ask .say svg *{stroke:currentColor}
+#play .ch:hover:not(:disabled){border-color:var(--acd);transform:translateY(-2px)}
+#play .ch{transition:transform .12s,border-color .12s}
+#play .vis{border-radius:20px}
+.glow{animation:glow .7s ease}
+@keyframes glow{0%{box-shadow:0 7px 0 var(--ink),0 0 0 0 rgba(61,181,94,.7)}60%{box-shadow:0 7px 0 var(--ink),0 0 0 14px rgba(61,181,94,0)}100%{box-shadow:0 7px 0 var(--ink)}}
+.flystar{position:fixed;z-index:70;width:44px;height:44px;pointer-events:none;animation:fly .85s cubic-bezier(.5,-0.4,.7,1) forwards}
+.flystar svg{width:44px;height:44px}
+@keyframes fly{0%{transform:scale(.4)}25%{transform:scale(1.3)}100%{transform:translate(var(--dx),var(--dy)) scale(.5);opacity:.2}}
+@media (prefers-reduced-motion:reduce){.glow,.streak{animation:none}.trkf,.runner{transition:none}}
+@media (max-width:620px){.prog{min-width:0;width:100%;order:3}.trk{margin:20px 18px 10px}.runner{width:40px;height:40px;margin:-26px 0 0 -20px}.runner svg.ic{width:28px;height:28px}.cnt{font-size:22px}.prog .trk i{width:14px;height:14px;margin:-7px 0 0 -7px}#play .hud{padding:8px 10px}}
+.flystar .star path{fill:var(--gold);stroke:var(--goldd)}
+@media (max-width:620px){#play .prog{flex:1 1 100%;order:3}#play .trk{max-width:none}.streak{padding:2px 10px 2px 6px;font-size:14px}.streak b{font-size:19px}}
+
 /* ===== 2.º ano: «A Vila» — peças visuais próprias (acrescenta ao kit.css) ===== */
 body.ano2{--bg:#EEF0E4;--dot:#DCE0CC}
 svg.v2{display:block;margin:0 auto;overflow:visible}
@@ -356,6 +386,25 @@ svg.v2.wide{min-width:620px}
 .repin{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px 6px;border:3px dashed #18A7A0;border-radius:12px;background:rgba(24,167,160,.15)}
 .ch .prog2{pointer-events:none}
 .bwv{width:min(100%,360px)}
+/* ligar fração ao nome */
+.match{display:grid;grid-template-columns:auto 1fr;gap:14px 22px;width:min(100%,560px);margin:0 auto}
+.mcol{display:grid;gap:10px}
+.mfr,.mnm{min-height:64px;border-radius:18px;border:3px solid var(--line);background:#F7F9FE;box-shadow:0 4px 0 var(--line);font:400 22px var(--fd);color:var(--ink);cursor:pointer;padding:6px 16px;display:flex;align-items:center;justify-content:center;gap:8px}
+.mfr{font-size:26px;min-width:84px}
+.mfr.pick{border-color:var(--c);box-shadow:0 4px 0 var(--cd);background:#EEF4FF;transform:translateY(-2px)}
+.mfr.yes,.mnm.yes{border-color:var(--go);box-shadow:0 4px 0 var(--god);background:#EAF8EE;cursor:default}
+.mnm.shk{animation:shake .35s;border-color:var(--bad)}
+.reta-tap svg.numl{width:100%;min-width:560px;height:auto}
+@media (max-width:620px){.tapzone.reta-tap{overflow-x:auto;justify-content:flex-start;padding-bottom:6px}}
+.numl rect[data-v]:hover{fill:rgba(58,134,232,.12)}
+.wallet,.paytray{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center}
+.wbtn{border:0;background:none;padding:2px;cursor:pointer;border-radius:12px;width:auto}
+.wbtn:hover{background:#EEF4FF}
+.wallet{padding:10px;border-radius:18px;background:#7A4E2D;border:3px solid var(--ink);box-shadow:inset 0 0 0 4px #9A6A44}
+.paytray{min-height:110px}
+.rotw{display:flex;gap:24px;align-items:center;justify-content:center;flex-wrap:wrap}
+.rotb{border:3px dashed var(--line);border-radius:20px;background:#F7F9FE;padding:10px;cursor:pointer}
+.rotb:active{transform:scale(.97)}
 
 </style>
 </head>
@@ -378,7 +427,7 @@ var MAT_YEAR = (function () {
     'numeros:ordinais': 'Ordinais até 20.º', 'numeros:arredondar': 'Arredondar à dezena e à centena', 'numeros:estimar': 'Estimar até 100',
     'numeros:mab': 'Centenas, dezenas e unidades', 'numeros:decompor': 'Compor e decompor até 1000',
     'fracoes:partilha': 'Partes iguais (partilha equitativa)', 'fracoes:qual': 'Ler e representar frações', 'fracoes:pintar': 'Representar frações',
-    'fracoes:metades': 'Metade, quartos e a unidade', 'fracoes:comparar': 'Comparar frações unitárias', 'fracoes:encomendas': 'Problemas com frações',
+    'fracoes:metades': 'Metade, quartos e a unidade', 'fracoes:comparar': 'Comparar frações unitárias', 'fracoes:parede': 'Parede das frações (comparar e quantas cabem)', 'fracoes:nomes': 'Ler frações por extenso', 'fracoes:encomendas': 'Problemas com frações',
     'fabrica:dobros': 'Dobros e metades até 20', 'fabrica:caixas': 'Multiplicação como adição repetida', 'fabrica:tabuadas': 'Tabuadas do 2, 3, 4, 5 e 10',
     'fabrica:partilhar': 'Divisão (partilha e medida)', 'fabrica:familias': 'Relação entre multiplicação e divisão', 'fabrica:estrategias': 'Estratégias de cálculo mental',
     'fabrica:estimar': 'Estimativas de cálculo', 'fabrica:rapido': 'Treino rápido (factos básicos)',
@@ -933,6 +982,7 @@ const ART = (() => {
     voice: `<path d="M3 5.5A2.5 2.5 0 0 1 5.5 3h13A2.5 2.5 0 0 1 21 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4h0.5A2.5 2.5 0 0 1 3 13.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 8.5v3M12 7v6M16 8.5v3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`,
     book: `<path d="M4 4.5h7a2 2 0 0 1 2 2V20a1.5 1.5 0 0 0-1.5-1.5H4ZM20 4.5h-5a2 2 0 0 0-2 2V20a1.5 1.5 0 0 1 1.5-1.5H20Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>`,
     user: `<circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21a8 8 0 0 1 16 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`,
+    flame: `<path d="M12 2.5c1 3.2 5.5 5.4 5.5 10.6A5.5 5.5 0 0 1 12 21.5a5.5 5.5 0 0 1-5.5-5.6c0-2.6 1.5-3.9 2.4-5.4.4 1.5 1 2.3 1.9 2.7C11 10 10.4 6.3 12 2.5Z" fill="#EE5A1C" stroke="${K}" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 13.5c1.4 1.5 2.6 2.4 2.6 4.1a2.6 2.6 0 0 1-5.2 0c0-1.5 1.4-2.5 2.6-4.1Z" fill="${Y}"/>`,
     bulb: `<path d="M12 2.5a6.5 6.5 0 0 0-3.8 11.8V17h7.6v-2.7A6.5 6.5 0 0 0 12 2.5Z" fill="${Y}" stroke="${K}" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.5 20h5M10.5 22.5h3" stroke="${K}" stroke-width="1.8" stroke-linecap="round"/>`,
     check: `<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`,
     cross: `<path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>`,
@@ -1386,6 +1436,14 @@ function tick() {
   raf = parts.length ? requestAnimationFrame(tick) : 0;
 }
 function burstAt(el, n = 24) { const r = el.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 3, n, 9); }
+function flyStar(el) {
+  if (RM || !el) return;
+  const a = el.getBoundingClientRect(), t = ($('#prog .runner') || $('#prog')).getBoundingClientRect();
+  const s = document.createElement('span'); s.className = 'flystar'; s.innerHTML = starSVG(true);
+  s.style.left = (a.left + a.width / 2 - 22) + 'px'; s.style.top = (a.top + a.height / 2 - 22) + 'px';
+  s.style.setProperty('--dx', (t.left + t.width / 2 - a.left - a.width / 2) + 'px'); s.style.setProperty('--dy', (t.top + t.height / 2 - a.top - a.height / 2) + 'px');
+  document.body.appendChild(s); setTimeout(() => s.remove(), 900);
+}
 function confettiBig() { for (let i = 0; i < 4; i++) setTimeout(() => burst(innerWidth * (.15 + .7 * Math.random()), innerHeight * .3, 45, 14), RM ? 0 : i * 180); }
 
 /* ---------- janela ---------- */
@@ -1493,7 +1551,7 @@ function renderParents() {
 function startRound(a, level) {
   closeModal(); screen = 'play'; renderTop();
   G = { a, level, n: a.n || CFG.n || 8, res: [], retry: [], served: 0, hows: 0, q: null, att: 0, busy: false, revealed: false, input: '', state: {} };
-  $('#home').hidden = true; $('#play').hidden = false;
+  $('#home').hidden = true; $('#play').hidden = false; $('#play').style.cssText = `--ac:${a.c};--acd:${a.cd}`; G.streak = 0;
   window.scrollTo(0, 0);
   nextQ();
 }
@@ -1512,7 +1570,9 @@ function nextQ() {
 }
 function renderProg() {
   const ta = $('#tagact'); if (ta) { ta.style.cssText = `--ac:${G.a.c};--acd:${G.a.cd}`; ta.innerHTML = `${ART.icon(G.a.ic || G.a.id)}<span>${esc(G.a.name)}<small>Nível ${G.level}</small></span>`; }
-  $('#prog').innerHTML = Array.from({ length: G.n }, (_, i) => `<i class="${i < G.res.length ? (G.res[i] ? 'ok' : 'meh') : i === G.res.length ? 'now' : ''}"></i>`).join('');
+  const done = Math.min(G.res.length, G.n), pc = G.n > 1 ? Math.min(done, G.n - 1) / (G.n - 1) * 100 : 0;
+  $('#prog').innerHTML = `<div class="trk"><b class="trkf" style="width:${pc}%"></b>${Array.from({ length: G.n }, (_, i) => `<i class="${i < G.res.length ? (G.res[i] ? 'ok' : 'meh') : i === G.res.length ? 'now' : ''}" style="left:${G.n > 1 ? i / (G.n - 1) * 100 : 0}%"></i>`).join('')}<span class="runner" style="left:${pc}%">${ART.icon(G.a.ic || G.a.id)}</span></div><span class="cnt">${Math.min(done + 1, G.n)}<small>/${G.n}</small></span>`;
+  const sk = $('#streak'); if (sk) { sk.hidden = (G.streak || 0) < 3; sk.innerHTML = `${ART.ui('flame')}<b>${G.streak}</b> seguidas`; }
 }
 function renderQ() {
   const q = G.q;
@@ -1580,7 +1640,7 @@ function answer(ok, btn, rawVal, own) {
   const dt = now - (G.lastWrongTs || G.qStart || now);
   if (dt < 1500) G.fastWrongs = (G.fastWrongs || 0) + 1; else G.fastWrongs = 0;
   G.lastWrongTs = now;
-  G.att++;
+  G.att++; G.streak = 0; const sk = $('#streak'); if (sk) sk.hidden = true;
   sfx.bad();
   if (btn) btn.classList.add('wrong'), btn.disabled = true;
   const c = $('#qcard'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake');
@@ -1650,7 +1710,9 @@ async function onGood(btn) {
   const q = G.q; G.busy = true;
   clearTimeout(G.flashT);
   const clean = G.att === 0;
-  G.res.push(clean); renderProg(); stat(clean);
+  G.res.push(clean); G.streak = clean ? (G.streak || 0) + 1 : 0; renderProg(); stat(clean);
+  if (clean) flyStar(btn || $('#ans'));
+  const qc = $('#qcard'); qc.classList.remove('glow'); void qc.offsetWidth; qc.classList.add('glow');
   if (btn) btn.classList.add('good');
   $$('#ans button').forEach(b => b.disabled = true);
   const t = clean ? pick(PRAISE) : pick(['Conseguiste!', 'Agora sim!', 'Isso! Já está certo.']);
@@ -1728,7 +1790,7 @@ function init0(cfg) {
     <header class="top" id="top"></header>
     <section id="home"><div class="hero"><div class="htxt" id="heroTxt"></div><div class="hpic">${ART.hero(cfg.id)}</div></div><h2 class="sec">Escolhe uma atividade<small>Cada ronda tem ${cfg.n || 8} perguntas. Acerta à primeira para ganhar mais estrelas.</small></h2><div class="acts" id="acts"></div><div id="extras" hidden></div><details class="par" id="parents"></details></section>
     <section id="play" hidden>
-      <div class="hud"><span class="tagact" id="tagact"></span><div class="prog" id="prog" aria-label="Perguntas da ronda"></div></div>
+      <div class="hud"><span class="tagact" id="tagact"></span><div class="prog" id="prog" aria-label="Perguntas da ronda"></div><span class="streak" id="streak" hidden></span></div>
       <div class="card" id="qcard">
         <div class="ask"><button class="say" type="button" data-k="say" aria-label="Ouvir a pergunta">${ART.ui('speaker')}</button><p id="qtext"></p></div>
         <div class="vis" id="vis"></div>
@@ -2083,6 +2145,60 @@ function person(c, x, y, s = 1, hair = INK) {
 }
 function envelope(x, y, n, c = '#fff') { return `<g transform="translate(${x} ${y})"><rect x="0" y="4" width="64" height="44" rx="5" fill="${INK}" opacity=".25"/><rect x="0" y="0" width="64" height="44" rx="5" ${stk(c, 2.5)}/><path d="M2 3l30 22 30-22" ${lin(2.5)}/>${n != null ? `<rect x="10" y="22" width="44" height="18" rx="4" fill="#fff" stroke="${INK}" stroke-width="1.5"/>${tx(32, 37, n, 15)}` : ''}</g>`; }
 
+/* ---------- frações (2.ª iteração, inspirada no caderno «A Aventura das Frações») ---------- */
+/* piza: fatias «on» têm recheio, as outras já foram comidas (prato) */
+function pizza(d, k, o = {}) {
+  const r = 70, cx = 80, cy = 80, P = a => [cx + r * Math.sin(a * Math.PI / 180), cy - r * Math.cos(a * Math.PI / 180)];
+  let b = `<circle cx="${cx}" cy="${cy + 6}" r="${r + 6}" fill="#C9CEDF"/><circle cx="${cx}" cy="${cy}" r="${r + 6}" fill="#fff" stroke="${INK}" stroke-width="3"/>`;
+  for (let i = 0; i < d; i++) {
+    const a0 = i * 360 / d, a1 = (i + 1) * 360 / d, on = o.on ? o.on.includes(i) : i < k, [x0, y0] = P(a0), [x1, y1] = P(a1), big = a1 - a0 > 180 ? 1 : 0;
+    const path = `M${cx} ${cy}L${x0.toFixed(1)} ${y0.toFixed(1)}A${r} ${r} 0 ${big} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}Z`;
+    if (on) {
+      b += `<path d="${path}" fill="#F2A65A" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`;
+      const rr = r - 9, [u0, v0] = [cx + rr * Math.sin(a0 * Math.PI / 180), cy - rr * Math.cos(a0 * Math.PI / 180)], [u1, v1] = [cx + rr * Math.sin(a1 * Math.PI / 180), cy - rr * Math.cos(a1 * Math.PI / 180)];
+      b += `<path d="M${cx} ${cy}L${u0.toFixed(1)} ${v0.toFixed(1)}A${rr} ${rr} 0 ${big} 1 ${u1.toFixed(1)} ${v1.toFixed(1)}Z" fill="#FFD66B"/>`;
+      const am = (a0 + a1) / 2; [[.55, 0], [.32, -.22], [.32, .22]].forEach(([f, da], j) => { if (d > 6 && j) return; const a = (am + da * (a1 - a0)) * Math.PI / 180, x = cx + r * f * Math.sin(a), y = cy - r * f * Math.cos(a); b += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${d > 6 ? 5 : 6.5}" fill="#E2463F" stroke="${INK}" stroke-width="1.5"/>`; });
+    }
+    b += `<path data-p="${i}" d="${path}" fill="${on ? 'transparent' : '#F6F0E6'}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"${o.tap ? ' style="cursor:pointer"' : ''}/>`;
+  }
+  return svgBox(160, 166, b, o.label || `piza com ${d} fatias, ${k} com recheio`, o.w || 200);
+}
+/* barras empilhadas para comparar (como no caderno); linha vermelha no fim da parte pintada de cima */
+function barsCmp(list, o = {}) {
+  const W = 360, h = 40, gap = 14, x0 = o.lab ? 54 : 6;
+  let b = '';
+  list.forEach(([n, d], j) => {
+    const y = 6 + j * (h + gap), u = W / d;
+    if (o.lab) b += `<g transform="translate(22 ${y + h / 2})"><text x="0" y="-3" text-anchor="middle" font-size="17" font-family="Lilita One, sans-serif" fill="${INK}">${n}</text><path d="M-9 1h18" ${lin(2.4)}/><text x="0" y="18" text-anchor="middle" font-size="17" font-family="Lilita One, sans-serif" fill="${INK}">${d}</text></g>`;
+    for (let i = 0; i < d; i++) b += `<rect x="${x0 + i * u}" y="${y}" width="${u}" height="${h}" fill="${i < n ? (o.cols ? o.cols[j] : '#5CCB8A') : '#fff'}" stroke="${INK}" stroke-width="2.5"/>`;
+  });
+  if (o.guide) { const [n, d] = list[0], x = x0 + W * n / d; b += `<path d="M${x} 0V${list.length * (h + gap)}" ${lin(2.5, COL.R)} stroke-dasharray="5 4"/>`; }
+  return svgBox(x0 + W + 6, list.length * (h + gap) + 2, b, o.label || 'barras para comparar frações', o.w || 440);
+}
+/* parede das frações */
+const WALLC = { 1: '#FFC98B', 2: '#FF9E9E', 3: '#FFE680', 4: '#B9F08E', 5: '#9EE8F5', 6: '#A8C8FF', 8: '#C9B2FF', 10: '#FFB8E2' };
+function wall(rows, o = {}) {
+  const W = 440, h = 34, x0 = 4;
+  let b = '';
+  rows.forEach((d, j) => {
+    const y = 4 + j * (h + 4), u = W / d;
+    for (let i = 0; i < d; i++) {
+      const on = o.on && o.on.some(([dd, ii]) => dd === d && ii === i), dim = o.dim && !(o.keep || []).includes(d);
+      b += `<g data-t="${d}-${i}"${o.tap ? ' style="cursor:pointer"' : ''}><rect x="${x0 + i * u + 1}" y="${y}" width="${u - 2}" height="${h}" rx="5" fill="${on ? '#3DA95A' : WALLC[d]}" stroke="${INK}" stroke-width="2" opacity="${dim ? .3 : 1}"/>`;
+      b += d === 1 ? tx(x0 + W / 2, y + 23, '1 inteiro', 16) : (u > 30 ? `<text x="${x0 + i * u + u / 2}" y="${y + 15}" text-anchor="middle" font-size="12" font-family="Lilita One, sans-serif" fill="${on ? '#fff' : INK}" opacity="${dim ? .4 : 1}">1</text><path d="M${x0 + i * u + u / 2 - 6} ${y + 18}h12" ${lin(1.5, on ? '#fff' : INK)} opacity="${dim ? .4 : 1}"/><text x="${x0 + i * u + u / 2}" y="${y + 30}" text-anchor="middle" font-size="12" font-family="Lilita One, sans-serif" fill="${on ? '#fff' : INK}" opacity="${dim ? .4 : 1}">${d}</text>` : '');
+      b += '</g>';
+    }
+  });
+  if (o.guide != null) b += `<path d="M${x0 + W * o.guide} 0V${rows.length * (h + 4) + 4}" ${lin(2.5, COL.R)} stroke-dasharray="5 4"/>`;
+  return svgBox(W + 8, rows.length * (h + 4) + 6, b, o.label || 'parede das frações', o.w || 520);
+}
+/* fração com legenda numerador / denominador */
+function frParts(n, d) {
+  return svgBox(300, 120, `${tx(60, 48, n, 44)}<path d="M36 60h48" ${lin(4)}/>${tx(60, 104, d, 44)}<path d="M92 34h40" ${lin(2.5, COL.G)}/><path d="M92 90h40" ${lin(2.5, COL.B)}/>` +
+    `<text x="140" y="32" font-size="17" font-family="Lilita One, sans-serif" fill="${DK.G}">numerador</text><text x="140" y="50" font-size="13" font-family="Andika, sans-serif" fill="${INK}">partes pintadas</text>` +
+    `<text x="140" y="88" font-size="17" font-family="Lilita One, sans-serif" fill="${DK.B}">denominador</text><text x="140" y="106" font-size="13" font-family="Andika, sans-serif" fill="${INK}">partes iguais ao todo</text>`, `${n} sobre ${d}: numerador e denominador`, 300);
+}
+
 /* Peças comuns aos jogos do 2.º ano: registo dos jogos, perguntas de tocar numa imagem, sequências e construtores */
 const GAME_DEFS = {};
 const HOW = {
@@ -2125,6 +2241,25 @@ function counter(el, parts, target, onChange) {
   });
   draw();
   return vals;
+}
+/* painel de botões + e − com desenho ao vivo e botão Pronto. parts: [{name, c, min, max, step, v}] ; draw(vals, stage) ; check(vals) → true ou texto do erro */
+function dials(parts, draw, check, o = {}) {
+  return {
+    mount(el, api) {
+      const vals = parts.map(p => p.v != null ? p.v : (p.min || 0));
+      el.innerHTML = `<div class="bld"><div class="bld-stage"></div><div class="bld-ctrls">${parts.map((p, i) => `<div class="bld-c" style="--bc:${p.c}"><b>${p.name}</b><div><button type="button" class="bld-b" data-i="${i}" data-d="-1" aria-label="menos ${p.name}">−</button><span class="bld-n"></span><button type="button" class="bld-b" data-i="${i}" data-d="1" aria-label="mais ${p.name}">+</button></div></div>`).join('')}</div><div class="row"><button type="button" class="btn" data-bok>Pronto</button></div></div>`;
+      const fmtV = (p, v) => p.fmt ? p.fmt(v) : v;
+      const upd = () => { el.querySelectorAll('.bld-n').forEach((n, i) => n.textContent = fmtV(parts[i], vals[i])); draw(vals, el.querySelector('.bld-stage')); };
+      el.addEventListener('click', e => {
+        if (busy()) return;
+        const b = e.target.closest('.bld-b');
+        if (b) { const i = +b.dataset.i, p = parts[i], st = p.step || 1; let v = vals[i] + st * +b.dataset.d; if (p.wrap) { const span = p.max - p.min + st; v = ((v - p.min) % span + span) % span + p.min; } vals[i] = Math.max(p.min || 0, Math.min(p.max, v)); sfx.click(); upd(); return; }
+        if (e.target.closest('[data-bok]')) { const r = check(vals); if (r === true) api.ok(); else { api.bad(o.err, typeof r === 'string' ? r : undefined); api.feed(typeof r === 'string' ? r : 'Ainda não. Experimenta outra vez.', 'bad'); } }
+      });
+      upd();
+    },
+    show(el) { if (o.answer) draw(o.answer, el.querySelector('.bld-stage')); el.querySelectorAll('.bld-n').forEach((n, i) => { if (o.answer) n.textContent = parts[i].fmt ? parts[i].fmt(o.answer[i]) : o.answer[i]; }); }
+  };
 }
 
 /* Comboio & Balança — 2.º ano: sequências de repetição e de crescimento, múltiplos, igualdades e propriedades */
