@@ -254,8 +254,9 @@ var MAT_YEAR = (function () {
   return { ano: 3, label: '3.º ano', mundo: 'A Ilha', games: games, skills: skills, extra: {}, badges: badges, errors: errors, cromos: cromos, cadernetaNome: 'Caderneta da Ilha' };
 })();
 
-/* MAT1 (motor comum, 2.º a 4.º ano) — jogador, progresso por ano, telemetria por competência, domínio adaptativo, medalhas e Google Sheets.
-   O ano vem de MAT_YEAR (definido antes deste ficheiro pelo gerador: ano, jogos, competências, medalhas, cromos). */
+/* MAT1 (motor comum: 1.º ano (nova versão, mat1v2) e 2.º a 4.º ano) — jogador, progresso por ano, telemetria por competência, domínio adaptativo, medalhas e Google Sheets.
+   O ano vem de MAT_YEAR (definido antes deste ficheiro pelo gerador: ano, jogos, competências, medalhas, cromos).
+   Opcional em MAT_YEAR: prefix (localStorage), folha (valor «ano» enviado à folha, ex. «1v2») e folhaMin (versão mínima do Codigo.gs). */
 var MAT1 = (function () {
   'use strict';
   /* Folha Google da turma (Apps Script): fixa no código, não se altera a partir das páginas. */
@@ -263,7 +264,9 @@ var MAT1 = (function () {
   try { localStorage.removeItem('mat1ano-sheets-url'); } catch (e) { }
   /* ========================================================================================================================== */
   var Y = (typeof MAT_YEAR !== 'undefined' && MAT_YEAR) || { ano: 1, games: {}, skills: {}, extra: {}, badges: [] };
-  var ANO = Y.ano, PREFIX = 'mat' + ANO + 'ano-';
+  var ANO = Y.ano, PREFIX = Y.prefix || ('mat' + ANO + 'ano-');
+  /* FOLHA: ano enviado à folha (o mat1v2 usa '1v2' para não se misturar com o mat1 antigo); MINV: versão mínima do Apps Script */
+  var FOLHA = Y.folha || ANO, MINV = Y.folhaMin || 2, LEGACY = ANO === 1 && !Y.folha;
   var GAMES = Y.games;
   var SKILL_NAMES = Y.skills;
   /* Atividades Extra: não contam para a cobertura, medalhas nem recomendações. */
@@ -435,7 +438,7 @@ var MAT1 = (function () {
   }
   function body_(p, s, game) {
     return {
-      action: 'save', ano: ANO, id: player.id, first: player.first, emo: player.emo,
+      action: 'save', ano: FOLHA, id: player.id, first: player.first, emo: player.emo,
       stars: s.stars, max: s.max, cover: Math.round(s.cover * 100),
       badges: Object.keys(p.badges), games: p.games, game: game || lastGame,
       misto: p.misto, skills: compactSkills(p), errors: p.errors || {}
@@ -450,15 +453,15 @@ var MAT1 = (function () {
      Com o código antigo, os dados ficariam misturados com os do 1.º ano: nesse caso guarda-se só no aparelho. */
   var srvOk = null, srvWait = null;
   function serverReady() {
-    if (ANO === 1) return Promise.resolve(true);
+    if (LEGACY) return Promise.resolve(true);
     if (srvOk !== null) return Promise.resolve(srvOk);
-    try { var c = sessionStorage.getItem('mat-folha-v'); if (c) { srvOk = c === '2'; return Promise.resolve(srvOk); } } catch (e) { }
-    if (!srvWait) srvWait = getJSON({ action: 'versao' }).then(function (d) { srvOk = !!(d && +d.versao >= 2); try { sessionStorage.setItem('mat-folha-v', srvOk ? '2' : '1'); } catch (e) { } return srvOk; }, function () { srvWait = null; return false; });
+    try { var c = sessionStorage.getItem('mat-folha-v'); if (c) { srvOk = +c >= MINV; return Promise.resolve(srvOk); } } catch (e) { }
+    if (!srvWait) srvWait = getJSON({ action: 'versao' }).then(function (d) { var v = (d && +d.versao) || 1; srvOk = v >= MINV; try { sessionStorage.setItem('mat-folha-v', String(v)); } catch (e) { } return srvOk; }, function () { srvWait = null; return false; });
     return srvWait;
   }
   function sendNow_(p, s, game, beacon) {
     if (!SHEETS_URL || !player) return;
-    if (srvOk !== true && ANO !== 1) { serverReady().then(function (ok) { if (ok && !beacon) { var q = prog(); sendNow_(q, summary(q), game); } }); return; }
+    if (srvOk !== true && !LEGACY) { serverReady().then(function (ok) { if (ok && !beacon) { var q = prog(); sendNow_(q, summary(q), game); } }); return; }
     var body = body_(p, s, game);
     var sig = JSON.stringify([body.stars, body.max, body.cover, body.badges.slice().sort(), Object.keys(body.games).sort().map(function (g) { var x = body.games[g] || {}; return [g, x.stars, x.max, x.done, x.total]; }), body.misto && body.misto.runs]);
     var sigKey = PREFIX + 'enviado' + suffix();
@@ -466,7 +469,7 @@ var MAT1 = (function () {
     body.attempts = logBuf.splice(0, 50);
     send_(body, beacon);
     ls(sigKey, sig); dirty = false;
-    if (logBuf.length) { var rest = logBuf.splice(0, 50); send_({ action: 'log', ano: ANO, id: player.id, attempts: rest }, beacon); }
+    if (logBuf.length) { var rest = logBuf.splice(0, 50); send_({ action: 'log', ano: FOLHA, id: player.id, attempts: rest }, beacon); }
   }
   function push(p, s, game) {
     if (!SHEETS_URL || !player) return;
@@ -487,7 +490,7 @@ var MAT1 = (function () {
     if (!SHEETS_URL) return Promise.reject(new Error('offline'));
     var q = Object.keys(params).map(function (k) { return k + '=' + encodeURIComponent(params[k]); }).join('&');
     var ac = window.AbortController ? new AbortController() : null; if (ac) setTimeout(function () { ac.abort(); }, 9000);
-    q += '&ano=' + ANO;
+    q += '&ano=' + encodeURIComponent(FOLHA);
     return fetch(SHEETS_URL + '?' + q, ac ? { signal: ac.signal } : {}).then(function (r) { return r.json(); });
   }
   function leaderboard(n) { return serverReady().then(function (ok) { if (!ok) throw new Error('folha antiga'); return getJSON({ action: 'top', n: n || 10 }); }); }
