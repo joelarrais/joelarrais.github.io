@@ -112,6 +112,8 @@ details.adults summary svg.ui{vertical-align:-3px;margin-right:4px}
 .err-chip{background:#FEE2E2;color:#991B1B;border:2px solid #FCA5A5;border-radius:999px;padding:4px 12px;font-size:14px;font-weight:700}
 
 .ano-tag{display:inline-flex;align-items:center;gap:6px;padding:4px 14px;border-radius:999px;background:#2A2840;color:#fff;font:400 15px var(--fd);letter-spacing:.4px;margin-bottom:10px}
+.topl{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-width:0}
+.pill.home{padding:0 14px 0 10px;gap:4px}
 .links{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
 .links a{font:400 16px var(--fd);color:var(--ink);text-decoration:none;background:var(--paper);border:2px solid var(--line);border-radius:999px;padding:8px 16px;box-shadow:0 3px 0 var(--line)}
 .grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
@@ -122,7 +124,7 @@ details.adults summary svg.ui{vertical-align:-3px;margin-right:4px}
 <body class="ano4">
 <div class="wrap">
   <header class="top">
-    <div class="brand" id="brand"></div>
+    <div class="topl"><a class="pill home" href="../" aria-label="Voltar à página principal dos jogos"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Início</a><div class="brand" id="brand"></div></div>
     <button type="button" class="pill" id="who"></button>
   </header>
   <section class="hero">
@@ -146,7 +148,7 @@ details.adults summary svg.ui{vertical-align:-3px;margin-right:4px}
   <h2 class="sec">Quadro de honra<small>As estrelas do 4.º ano de toda a turma, guardadas na folha da turma.</small></h2>
   <div class="board" id="board"><p class="note">A carregar…</p></div>
 
-  <div class="links"><a href="../">Todos os jogos</a><a href="../mat1/">Jogos do 1.º ano</a></div>
+  <div class="links"><a href="../">Todos os jogos</a><a href="../mat1v2/">Jogos do 1.º ano</a><a href="../mat2/">Jogos do 2.º ano</a><a href="../mat3/">Jogos do 3.º ano</a><a href="../mat1/">1.º ano · versão original</a></div>
 
   <details class="adults" id="adults">
     <summary id="adultsSum">Para pais e professores (painel de diagnóstico)</summary>
@@ -256,7 +258,7 @@ var MAT_YEAR = (function () {
 var MAT1 = (function () {
   'use strict';
   /* Folha Google da turma (Apps Script): fixa no código, não se altera a partir das páginas. */
-  var SHEETS_URL = 'https://script.google.com/macros/s/AKfycbyMUTuHI1X8EiABI-kplngAgbrXep3AImANgIrRHgsacVn_Hi8srwih9Q9P2uGlCgZr/exec';
+  var SHEETS_URL = 'https://script.google.com/macros/s/AKfycbyx5CLOCuNttBaYTHuK64fZXHG73asXI0F_O3MUVYWXwh6sv58ObTO6ujrPquDHm0_0/exec';
   try { localStorage.removeItem('mat1ano-sheets-url'); } catch (e) { }
   /* ========================================================================================================================== */
   var Y = (typeof MAT_YEAR !== 'undefined' && MAT_YEAR) || { ano: 1, games: {}, skills: {}, extra: {}, badges: [] };
