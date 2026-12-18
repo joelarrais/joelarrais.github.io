@@ -260,7 +260,7 @@ var MAT1 = (function () {
   var Y = (typeof MAT_YEAR !== 'undefined' && MAT_YEAR) || { ano: 1, games: {}, skills: {}, extra: {}, badges: [] };
   var ANO = Y.ano, PREFIX = Y.prefix || ('mat' + ANO + 'ano-');
   /* FOLHA: ano enviado à folha (o mat1v2 usa '1v2' para não se misturar com o mat1 antigo); MINV: versão mínima do Apps Script */
-  var FOLHA = Y.folha || ANO, MINV = Y.folhaMin || 2, LEGACY = ANO === 1 && !Y.folha;
+  var FOLHA = Y.folha || ANO, MINV = Math.max(4, Y.folhaMin || 0);
   var GAMES = Y.games;
   var SKILL_NAMES = Y.skills;
   /* Atividades Extra: não contam para a cobertura, medalhas nem recomendações. */
@@ -304,7 +304,7 @@ var MAT1 = (function () {
   }
   /* report(jogo, r, {local:true}) grava só neste aparelho; sem local, envia para a folha (fim de ronda). */
   function report(game, r, opts) {
-    var p = prog(); p.games[game] = { stars: r.stars, max: r.max, done: r.done, total: r.total, ts: Date.now() };
+    var p = prog(); p.games[game] = { stars: r.stars, max: r.max, done: r.done, total: r.total, ts: Date.now(), ex: r.ex || [] };
     var s = summary(p), fresh = [];
     BADGES.forEach(function (b) { if (!p.badges[b[0]] && b[4](s)) { p.badges[b[0]] = Date.now(); fresh.push(b); } });
     ls(progKey(), p);
@@ -418,10 +418,15 @@ var MAT1 = (function () {
     });
     return out;
   }
-  /* ---------- Google Sheets (Apps Script) ----------
-     Um envio por ronda (fim da ronda, ao sair da ronda ou ao fechar a página), com as tentativas acumuladas.
-     Se nada mudou desde o último envio, não se envia nada. */
-  var pushT = null;
+  /* ---------- Google Sheets (Apps Script): conta única e progresso partilhado entre aparelhos ----------
+     A conta (nome + 2 desenhos + PIN) fica no registo único da folha («Contas»), igual para todos os anos.
+     O aparelho guarda a chave da conta (mat-conta) e envia-a em cada gravação.
+     O progresso nunca é substituído, é JUNTADO (aqui e na folha, com o mesmo algoritmo): em cada atividade/nível fica
+     o melhor resultado, as medalhas juntam-se, o Misto e as competências ficam com o valor mais alto.
+     Um envio por ronda (fim da ronda, ao sair ou ao fechar a página); depois de cada envio e ao abrir, vai-se buscar o total. */
+  var CONTA_KEY = 'mat-conta';
+  function conta() { var c = ls(CONTA_KEY); return c && player && c.id === player.id && c.chave ? c : null; }
+  var pushT = null, pullT = null;
   function compactSkills(p) {
     var out = {};
     Object.keys(p.skills || {}).forEach(function (k) {
@@ -430,24 +435,89 @@ var MAT1 = (function () {
     });
     return out;
   }
-  function body_(p, s, game) {
-    return {
-      action: 'save', ano: FOLHA, id: player.id, first: player.first, emo: player.emo,
-      stars: s.stars, max: s.max, cover: Math.round(s.cover * 100),
-      badges: Object.keys(p.badges), games: p.games, game: game || lastGame,
-      misto: p.misto, skills: compactSkills(p), errors: p.errors || {}
-    };
+  /* --- juntar (igual ao Codigo.gs) --- */
+  function obj_(o) { return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; }
+  function maxMap_(a, b) { var o = {}, k; a = obj_(a); b = obj_(b); for (k in a) o[k] = +a[k] || 0; for (k in b) o[k] = Math.max(o[k] || 0, +b[k] || 0); return o; }
+  function actOf_(k) { return String(k).replace(/-\d+$/, ''); }
+  function resumoJogo_(x) {
+    var ex = {}, st = 0, dn = 0;
+    (x.ex || []).forEach(function (a) { ex[a] = 1; });
+    Object.keys(x.best || {}).forEach(function (k) { if (ex[actOf_(k)]) return; var v = +x.best[k] || 0; st += v; if (v > 0) dn++; });
+    x.stars = st; x.done = dn; return x;
+  }
+  function juntarJogo_(a, b) {
+    a = obj_(a); b = obj_(b);
+    /* «Apagar o progresso deste jogo» (painel de adultos) marca reset: o que é anterior a essa data deixa de contar */
+    var rs = Math.max(+a.reset || 0, +b.reset || 0);
+    var base = { ex: [], max: Math.max(+a.max || 0, +b.max || 0), total: Math.max(+a.total || 0, +b.total || 0) };
+    if ((+a.reset || 0) < rs) a = { ex: a.ex }; if ((+b.reset || 0) < rs) b = { ex: b.ex };
+    var x = { best: maxMap_(a.best, b.best), stats: {}, ex: [], max: base.max, total: base.total, ts: Math.max(+a.ts || 0, +b.ts || 0), reset: rs };
+    var sa = obj_(a.stats), sb = obj_(b.stats), k;
+    for (k in sa) x.stats[k] = sa[k];
+    for (k in sb) if (!x.stats[k] || (+sb[k].n || 0) > (+x.stats[k].n || 0)) x.stats[k] = sb[k];
+    var ex = {}; (a.ex || []).concat(b.ex || []).forEach(function (e) { ex[e] = 1; }); x.ex = Object.keys(ex);
+    resumoJogo_(x);
+    if (!Object.keys(x.best).length) { x.stars = Math.max(+a.stars || 0, +b.stars || 0); x.done = Math.max(+a.done || 0, +b.done || 0); }
+    return x;
+  }
+  function juntar_(a, b) {
+    a = obj_(a); b = obj_(b);
+    var o = { games: {}, badges: {}, misto: null, skills: {}, errors: maxMap_(a.errors, b.errors) }, k;
+    var ga = obj_(a.games), gb = obj_(b.games);
+    for (k in ga) o.games[k] = juntarJogo_(ga[k], gb[k]);
+    for (k in gb) if (!o.games[k]) o.games[k] = juntarJogo_(null, gb[k]);
+    var ba = obj_(a.badges), bb = obj_(b.badges);
+    for (k in ba) o.badges[k] = +ba[k] || 1;
+    for (k in bb) o.badges[k] = o.badges[k] ? Math.min(o.badges[k], +bb[k] || o.badges[k]) : (+bb[k] || 1);
+    var ma = obj_(a.misto), mb = obj_(b.misto), last = (+mb.lastTs || 0) > (+ma.lastTs || 0) ? mb : ma;
+    o.misto = { runs: Math.max(+ma.runs || 0, +mb.runs || 0), best: Math.max(+ma.best || 0, +mb.best || 0), lastTs: +last.lastTs || 0, lastScore: last.lastScore || '' };
+    var sa = obj_(a.skills), sb = obj_(b.skills);
+    for (k in sa) o.skills[k] = sa[k];
+    for (k in sb) if (!o.skills[k] || (+sb[k].n || 0) > (+o.skills[k].n || 0)) o.skills[k] = sb[k];
+    return o;
+  }
+  /* estado deste aparelho para o ano: resumo (prog) + detalhe de cada jogo (melhor resultado por atividade/nível) */
+  function gameKey(g) { return PREFIX + g + suffix(); }
+  function localState() {
+    var p = prog(), st = { games: {}, badges: p.badges, misto: p.misto, skills: compactSkills(p), errors: p.errors || {} };
+    Object.keys(GAMES).forEach(function (g) {
+      var P = ls(gameKey(g)), x = p.games[g];
+      if (!P && !x) return;
+      P = P || {}; x = x || {};
+      st.games[g] = { best: P.best || {}, stats: P.stats || {}, reset: P.reset || 0, ex: x.ex || [], max: x.max || 0, total: x.total || 0, ts: x.ts || 0, stars: x.stars || 0, done: x.done || 0 };
+    });
+    return st;
+  }
+  /* junta o estado vindo da folha ao deste aparelho; devolve true se mudou alguma coisa */
+  function applyState(remote) {
+    if (!remote || typeof remote !== 'object') return false;
+    var before = JSON.stringify(localState()), m = juntar_(localState(), remote), p = prog();
+    Object.keys(m.games).forEach(function (g) {
+      if (!GAMES[g]) return;
+      var x = m.games[g], P = ls(gameKey(g)) || { best: {}, stars: 0, stats: {}, how: {}, missed: [] };
+      P.best = x.best; P.stats = x.stats; P.reset = x.reset || 0;
+      P.stars = Object.keys(x.best).reduce(function (t, k) { return t + (+x.best[k] || 0); }, 0);
+      ls(gameKey(g), P);
+      if (x.stars || x.total || (p.games[g])) p.games[g] = { stars: x.stars, max: x.max, done: x.done, total: x.total, ts: x.ts || Date.now(), ex: x.ex };
+    });
+    p.badges = m.badges; p.misto = m.misto; p.errors = m.errors;
+    Object.keys(m.skills).forEach(function (k) {
+      var a = p.skills[k], b = m.skills[k];
+      if (b && (!a || (b.n || 0) > (a.n || 0))) p.skills[k] = Object.assign({}, b, { msSum: 0, msN: 0 });
+    });
+    var s = summary(p);
+    BADGES.forEach(function (b) { if (!p.badges[b[0]] && b[4](s)) p.badges[b[0]] = Date.now(); });
+    ls(progKey(), p);
+    return JSON.stringify(localState()) !== before;
   }
   function send_(body, beacon) {
     var txt = JSON.stringify(body);
     if (beacon && navigator.sendBeacon) { try { if (navigator.sendBeacon(SHEETS_URL, new Blob([txt], { type: 'text/plain;charset=utf-8' }))) return; } catch (e) { } }
     try { fetch(SHEETS_URL, { method: 'POST', mode: 'no-cors', keepalive: txt.length < 60000, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: txt }).catch(function () { }); } catch (e) { }
   }
-  /* A folha só recebe dados do 2.º ano em diante se o Apps Script já souber separar os anos (versão 2).
-     Com o código antigo, os dados ficariam misturados com os do 1.º ano: nesse caso guarda-se só no aparelho. */
+  /* Só se fala com a folha se o Apps Script já tiver contas (versão 4). Com uma versão antiga guarda-se só no aparelho. */
   var srvOk = null, srvWait = null;
   function serverReady() {
-    if (LEGACY) return Promise.resolve(true);
     if (srvOk !== null) return Promise.resolve(srvOk);
     /* a versão fica guardada na sessão por URL da folha; uma versão antiga nunca fica guardada (pode ser atualizada a qualquer momento) */
     var VK = 'mat-folha-v:' + SHEETS_URL.slice(-24);
@@ -455,28 +525,31 @@ var MAT1 = (function () {
     if (!srvWait) srvWait = getJSON({ action: 'versao' }).then(function (d) { var v = (d && +d.versao) || 1; srvOk = v >= MINV; if (srvOk) { try { sessionStorage.setItem(VK, String(v)); } catch (e) { } } else { srvWait = null; srvOk = null; } return v >= MINV; }, function () { srvWait = null; return false; });
     return srvWait;
   }
-  function sendNow_(p, s, game, beacon) {
-    if (!SHEETS_URL || !player) return;
-    if (srvOk !== true && !LEGACY) { serverReady().then(function (ok) { if (ok && !beacon) { var q = prog(); sendNow_(q, summary(q), game); } }); return; }
-    var body = body_(p, s, game);
-    var sig = JSON.stringify([body.stars, body.max, body.cover, body.badges.slice().sort(), Object.keys(body.games).sort().map(function (g) { var x = body.games[g] || {}; return [g, x.stars, x.max, x.done, x.total]; }), body.misto && body.misto.runs]);
-    var sigKey = PREFIX + 'enviado' + suffix();
+  /* espera no máximo ms pela resposta (para não atrasar a abertura do jogo sem rede) */
+  function within(pr, ms, dflt) { return Promise.race([pr, new Promise(function (r) { setTimeout(function () { r(dflt); }, ms); })]); }
+  function hash_(t) { var h = 5381; for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return t.length + ':' + h; }
+  function sendNow_(game, beacon) {
+    var c = conta();
+    if (!SHEETS_URL || !player || !c) return;
+    if (srvOk !== true) { if (!beacon) serverReady().then(function (ok) { if (ok) sendNow_(game); }); return; }
+    var st = localState(), sig = hash_(JSON.stringify(st)), sigKey = PREFIX + 'enviado' + suffix();
     if (!logBuf.length && sig === ls(sigKey)) { dirty = false; return; }
-    body.attempts = logBuf.splice(0, 50);
-    send_(body, beacon);
+    send_({ action: 'save', ano: FOLHA, id: player.id, chave: c.chave, first: player.first, emo: player.emo, game: game || lastGame, state: st, attempts: logBuf.splice(0, 50) }, beacon);
     ls(sigKey, sig); dirty = false;
-    if (logBuf.length) { var rest = logBuf.splice(0, 50); send_({ action: 'log', ano: FOLHA, id: player.id, attempts: rest }, beacon); }
+    if (logBuf.length) send_({ action: 'log', ano: FOLHA, id: player.id, chave: c.chave, attempts: logBuf.splice(0, 50) }, beacon);
+    /* depois de gravar, vai buscar o total (pode haver progresso de outro aparelho) */
+    if (!beacon) { clearTimeout(pullT); pullT = setTimeout(function () { pull(); }, 4000); }
   }
   function push(p, s, game) {
     if (!SHEETS_URL || !player) return;
     clearTimeout(pushT);
-    pushT = setTimeout(function () { var q = prog(); sendNow_(q, summary(q), game); }, 800);
+    pushT = setTimeout(function () { sendNow_(game); }, 800);
   }
   /* envia já o que estiver pendente (ex.: ao sair de uma ronda a meio) */
   function sync(beacon) {
     if (!SHEETS_URL || !player || (!dirty && !logBuf.length)) return;
     clearTimeout(pushT);
-    var p = prog(); sendNow_(p, summary(p), lastGame, beacon);
+    sendNow_(lastGame, beacon);
   }
   if (typeof window !== 'undefined') {
     window.addEventListener('pagehide', function () { sync(true); });
@@ -490,34 +563,35 @@ var MAT1 = (function () {
     return fetch(SHEETS_URL + '?' + q, ac ? { signal: ac.signal } : {}).then(function (r) { return r.json(); });
   }
   function leaderboard(n) { return serverReady().then(function (ok) { if (!ok) throw new Error('folha antiga'); return getJSON({ action: 'top', n: n || 10 }); }); }
-  function restore() {
-    if (!player) return Promise.resolve(null);
-    return serverReady().then(function (ok) { return ok ? getJSON({ action: 'get', id: player.id }) : null; }).then(function (d) {
-      if (!d || !d.games) return null;
-      var p = prog();
-      Object.keys(d.games).forEach(function (g) { var a = p.games[g], b = d.games[g]; if (!a || (b.stars || 0) > (a.stars || 0)) p.games[g] = b; });
-      (d.badges || []).forEach(function (k) { if (!p.badges[k]) p.badges[k] = Date.now(); });
-      if (d.misto && (d.misto.runs || 0) > ((p.misto && p.misto.runs) || 0)) p.misto = d.misto;
-      Object.keys(d.skills || {}).forEach(function (k) {
-        var a = p.skills[k], b = d.skills[k];
-        if (b && (!a || (b.n || 0) > (a.n || 0))) p.skills[k] = Object.assign({}, b, { msSum: 0, msN: 0 });
-      });
-      if (d.errors) Object.keys(d.errors).forEach(function (k) { if ((d.errors[k] || 0) > (p.errors[k] || 0)) p.errors[k] = d.errors[k]; });
-      ls(progKey(), p); return p;
-    }).then(function (p) {
-      /* envia o progresso que só está neste aparelho (ex.: jogado antes de a folha estar pronta) */
-      if (srvOk === true) { var q = prog(), s = summary(q); if (s.stars > 0) sendNow_(q, s, lastGame); }
-      return p;
-    }).catch(function () { return null; });
+  /* vai buscar o progresso juntado na folha e junta-o ao deste aparelho; resolve com true se mudou alguma coisa */
+  var listeners = [];
+  function pull() {
+    var c = conta();
+    if (!c || !SHEETS_URL) return Promise.resolve(false);
+    return serverReady().then(function (ok) { return ok ? getJSON({ action: 'get', id: c.id, chave: c.chave }) : null; }).then(function (d) {
+      if (!d) return false;
+      if (d.erro === 'chave') { try { localStorage.removeItem(CONTA_KEY); } catch (e) { } return false; } /* conta apagada na folha: volta a pedir PIN */
+      var ch = applyState(d.state || {});
+      if (ch) listeners.forEach(function (f) { try { f(); } catch (e) { } });
+      return ch;
+    }).catch(function () { return false; });
   }
+  /* abrir uma página: busca o total e envia o que só existe neste aparelho */
+  function restore() {
+    return pull().then(function (ch) { if (conta() && srvOk === true) { var q = prog(); if (summary(q).stars > 0 || Object.keys(q.badges).length) sendNow_(lastGame); } return ch; });
+  }
+  function onSync(f) { listeners.push(f); }
   var EMOJIS = ['🐶', '🐱', '🐰', '🦊', '🐼', '🦁', '🐸', '🐵', '🦄', '🐙', '🐢', '🦋', '🚀', '⚽', '🍓', '🍕', '🌈', '⭐', '🎈', '🌻', '🍦', '🚲', '🎸', '💎'];
-  function setPlayer(first, e1, e2) {
+  function makeId(first, e1, e2) {
     first = cap(first).split(' ')[0];
     if (!slug(first) || EMOJIS.indexOf(e1) < 0 || EMOJIS.indexOf(e2) < 0) return null;
-    var id = slug(first) + '-' + EMOJIS.indexOf(e1) + '-' + EMOJIS.indexOf(e2);
-    player = { id: id, first: first, emo: e1 + e2 }; ls('mat1ano-jogador', player); return player;
+    return { id: slug(first).slice(0, 40) + '-' + EMOJIS.indexOf(e1) + '-' + EMOJIS.indexOf(e2), first: first, emo: e1 + e2 };
   }
-  function clearPlayer() { player = null; try { localStorage.removeItem('mat1ano-jogador'); } catch (e) { } }
+  function setPlayer(first, e1, e2) {
+    var p = makeId(first, e1, e2); if (!p) return null;
+    player = p; ls('mat1ano-jogador', player); return player;
+  }
+  function clearPlayer() { player = null; try { localStorage.removeItem('mat1ano-jogador'); localStorage.removeItem(CONTA_KEY); } catch (e) { } }
   function shortName(p) { p = p || player; return p ? p.first + ' ' + (p.emo || '') : ''; }
   function css() {
     if (document.getElementById('mat1css')) return;
@@ -530,7 +604,7 @@ var MAT1 = (function () {
       '.m1box input{width:100%;height:56px;border-radius:16px;border:3px solid #CDD5EA;font:700 24px "Andika","Trebuchet MS",system-ui,sans-serif;padding:0 14px;color:#1A2252}' +
       '.m1box button{min-height:56px;border-radius:999px;border:0;font:400 22px "Lilita One",system-ui,sans-serif;padding:0 24px;margin:12px 4px 0;cursor:pointer}' +
       '.m1grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:6px 0}.m1e{min-height:48px!important;margin:0!important;padding:0!important;font-size:28px!important;background:#F3F6FD;border:3px solid #CDD5EA!important;border-radius:14px!important}' +
-      '.m1code{display:flex;gap:8px;align-items:center;justify-content:center;min-height:60px}.m1code span{width:56px;height:56px;border-radius:14px;border:3px dashed #3A86E8;display:grid;place-items:center;font-size:34px}.m1clr{min-height:44px!important;margin:0!important;font-size:17px!important}.m1err{color:#D6403B!important;font-weight:800}' +
+      '.m1code{display:flex;gap:8px;align-items:center;justify-content:center;min-height:60px}.m1code span{width:56px;height:56px;border-radius:14px;border:3px dashed #3A86E8;display:grid;place-items:center;font-size:34px}.m1clr{min-height:44px!important;margin:0!important;font-size:17px!important}.m1pin{letter-spacing:12px;text-align:center;font-size:30px!important}.m1go:disabled{opacity:.6}.m1err{color:#D6403B!important;font-weight:800}' +
       '.m1box{max-height:96vh;overflow:auto}' +
       '.m1go{background:#3DA95A;color:#fff;border:2px solid #287B3F!important;box-shadow:0 5px 0 #287B3F}.m1alt{background:#fff;color:#2A2840;border:2px solid #CBD1E3!important;box-shadow:0 4px 0 #CBD1E3}.m1tag{display:block;margin:0 auto}' +
       '.m1toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#FFE07A;color:#2A2840;border:3px solid #2A2840;border-radius:999px;padding:8px 22px;font:400 20px "Lilita One",system-ui,sans-serif;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;z-index:9999;box-shadow:0 6px 0 rgba(0,0,0,.2);transition:opacity .4s}';
@@ -540,38 +614,82 @@ var MAT1 = (function () {
     css(); var d = document.createElement('div'); d.className = 'm1toast'; d.textContent = t; d.setAttribute('role', 'status');
     document.body.appendChild(d); setTimeout(function () { d.style.opacity = '0'; setTimeout(function () { d.remove(); }, 500); }, 2600);
   }
+  /* Janela «Quem está a jogar?»: nome + 2 desenhos + PIN. Com a folha ligada, o PIN cria a conta (primeira vez)
+     ou entra nela (outro aparelho). Sem folha (ou sem rede) joga-se só neste aparelho, como antes. */
   function ask(cb, opts) {
     css(); opts = opts || {};
+    within(serverReady(), 3500, false).then(function (online) { askForm(cb, opts, !!online && !!SHEETS_URL); });
+  }
+  function askForm(cb, opts, online) {
     var pick2 = player && player.emo ? Array.from(player.emo) : [];
     pick2 = pick2.filter(function (e) { return EMOJIS.indexOf(e) >= 0; });
     var ov = document.createElement('div'); ov.className = 'm1ov';
-    ov.innerHTML = '<form class="m1box" role="dialog" aria-modal="true" aria-label="Quem está a jogar?"><svg class="m1tag" width="96" height="70" viewBox="0 0 96 70" aria-hidden="true"><path d="M40 4h16v14H40Z" fill="#E2463F" stroke="#2A2840" stroke-width="3" stroke-linejoin="round"/><rect x="6" y="14" width="84" height="52" rx="10" fill="#FFE07A" stroke="#2A2840" stroke-width="3"/><rect x="14" y="24" width="68" height="14" rx="4" fill="#fff" stroke="#2A2840" stroke-width="2.5"/><rect x="22" y="44" width="16" height="16" rx="4" fill="#fff" stroke="#3A86E8" stroke-width="2.5" stroke-dasharray="3 3"/><rect x="42" y="44" width="16" height="16" rx="4" fill="#fff" stroke="#3A86E8" stroke-width="2.5" stroke-dasharray="3 3"/></svg><h2>Quem está a jogar?</h2>' +
-      '<label for="m1f">O teu primeiro nome</label><input id="m1f" autocomplete="off" maxlength="20" required value="' + (player ? player.first : '') + '">' +
+    var intro = !online ? '' : opts.upgrade
+      ? '<p>Escolhe um PIN de 4 números para guardares o teu progresso e jogares em qualquer aparelho.</p>'
+      : '<p>Primeira vez? Inventa um PIN. Já jogaste noutro aparelho? Usa o mesmo nome, desenhos e PIN.</p>';
+    ov.innerHTML = '<form class="m1box" role="dialog" aria-modal="true" aria-label="Quem está a jogar?"><svg class="m1tag" width="96" height="70" viewBox="0 0 96 70" aria-hidden="true"><path d="M40 4h16v14H40Z" fill="#E2463F" stroke="#2A2840" stroke-width="3" stroke-linejoin="round"/><rect x="6" y="14" width="84" height="52" rx="10" fill="#FFE07A" stroke="#2A2840" stroke-width="3"/><rect x="14" y="24" width="68" height="14" rx="4" fill="#fff" stroke="#2A2840" stroke-width="2.5"/><rect x="22" y="44" width="16" height="16" rx="4" fill="#fff" stroke="#3A86E8" stroke-width="2.5" stroke-dasharray="3 3"/><rect x="42" y="44" width="16" height="16" rx="4" fill="#fff" stroke="#3A86E8" stroke-width="2.5" stroke-dasharray="3 3"/></svg><h2>Quem está a jogar?</h2>' + intro +
+      '<label for="m1f">O teu primeiro nome</label><input id="m1f" autocomplete="off" maxlength="20" required value="' + (player ? String(player.first).replace(/"/g, '&quot;') : '') + '">' +
       '<label>Escolhe 2 desenhos, por ordem. São o teu código secreto!</label><div class="m1code" aria-live="polite"></div><div class="m1grid">' +
       EMOJIS.map(function (e) { return '<button type="button" class="m1e" data-e="' + e + '" aria-label="' + e + '">' + e + '</button>'; }).join('') + '</div>' +
-      '<div><button class="m1go" type="submit">Começar</button>' + (opts.noSkip ? '' : '<button class="m1alt" type="button" data-skip>Jogar sem nome</button>') + '</div>' +
-      '<p class="m1err" hidden>Escreve o nome e escolhe 2 desenhos.</p></form>';
+      (online ? '<label for="m1p">O teu PIN (4 números)</label><input id="m1p" class="m1pin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="····">' : '') +
+      '<p class="m1err" hidden></p>' +
+      '<div><button class="m1go" type="submit">' + (online ? 'Entrar' : 'Começar') + '</button>' +
+      (opts.upgrade ? '<button class="m1alt" type="button" data-later>Agora não</button>' : opts.noSkip ? '' : '<button class="m1alt" type="button" data-skip>Jogar sem nome</button>') + '</div></form>';
     document.body.appendChild(ov);
-    var code = ov.querySelector('.m1code');
+    var code = ov.querySelector('.m1code'), err = ov.querySelector('.m1err'), go = ov.querySelector('.m1go'), pin = ov.querySelector('#m1p');
     function draw() { code.innerHTML = [0, 1].map(function (i) { return '<span>' + (pick2[i] || '?') + '</span>'; }).join('') + (pick2.length ? '<button type="button" class="m1alt m1clr" data-clr>Apagar</button>' : ''); }
+    function fail(t) { err.innerHTML = t; err.hidden = false; go.disabled = false; go.textContent = 'Entrar'; }
     draw();
+    if (pin) pin.addEventListener('input', function () { pin.value = pin.value.replace(/\D/g, '').slice(0, 4); });
     ov.addEventListener('click', function (e) {
       var b = e.target.closest('[data-e]'); if (b) { if (pick2.length >= 2) pick2 = []; pick2.push(b.dataset.e); draw(); return; }
       if (e.target.closest('[data-clr]')) { pick2 = []; draw(); }
+      if (e.target.closest('[data-local]')) { var q = setPlayer(ov.querySelector('#m1f').value, pick2[0], pick2[1]); if (q) { ov.remove(); cb(q); } }
     });
-    var f = ov.querySelector('form'); setTimeout(function () { ov.querySelector('#m1f').focus(); }, 50);
+    var f = ov.querySelector('form'); setTimeout(function () { ov.querySelector(opts.upgrade && pin ? '#m1p' : '#m1f').focus(); }, 50);
+    function done(p) { ov.remove(); cb(p); }
     f.addEventListener('submit', function (e) {
       e.preventDefault();
-      var p = setPlayer(ov.querySelector('#m1f').value, pick2[0], pick2[1]);
-      if (!p) { ov.querySelector('.m1err').hidden = false; return; }
-      ov.remove(); if (SHEETS_URL) restore().then(function () { cb(p); }); else cb(p);
+      var who = makeId(ov.querySelector('#m1f').value, pick2[0], pick2[1]);
+      if (!who) { fail('Escreve o nome e escolhe 2 desenhos.'); return; }
+      if (!online) { done(setPlayer(who.first, pick2[0], pick2[1])); return; }
+      var pv = pin.value;
+      if (!/^\d{4}$/.test(pv)) { fail('O PIN tem 4 números.'); pin.focus(); return; }
+      go.disabled = true; go.textContent = 'A entrar…';
+      getJSON({ action: 'entrar', id: who.id, first: who.first, emo: who.emo, pin: pv }).then(function (d) {
+        if (!d || !d.ok) {
+          if (d && d.erro === 'pin') return fail('Já existe um jogador com este nome e estes desenhos, e o PIN não é este.<br>Se não és tu, escolhe outros desenhos.' + (d.restam ? ' (Podes tentar mais ' + d.restam + ' ' + (d.restam === 1 ? 'vez' : 'vezes') + '.)' : ''));
+          if (d && d.erro === 'bloqueado') return fail('Muitas tentativas erradas. Espera ' + (d.minutos || 10) + ' minutos ou pede ajuda a um adulto.');
+          throw new Error('x');
+        }
+        if (player && player.id !== who.id) try { localStorage.removeItem(CONTA_KEY); } catch (e2) { }
+        var p = setPlayer(who.first, pick2[0], pick2[1]);
+        ls(CONTA_KEY, { id: p.id, chave: d.chave });
+        try { sessionStorage.removeItem('mat1ano-sem-nome'); } catch (e3) { }
+        return restore().then(function () {
+          if (d.novo) {
+            ov.querySelector('form').innerHTML = '<h2>Conta criada!</h2><p>O teu PIN é</p><p style="font:400 44px/1 \'Lilita One\',system-ui,sans-serif;letter-spacing:10px;color:#1A2252">' + pv + '</p><p>Usa o mesmo nome, desenhos e PIN noutro aparelho. Pede a um adulto para o apontar.</p><div><button class="m1go" type="button" data-ok>Começar</button></div>';
+            ov.querySelector('[data-ok]').addEventListener('click', function () { done(p); });
+            ov.querySelector('[data-ok]').focus();
+          } else { done(p); toast('Olá outra vez, ' + p.first + '!'); }
+        });
+      }).catch(function () {
+        fail('Não foi possível ligar à folha da turma.<br><button type="button" class="m1alt" data-local>Jogar só neste aparelho</button>');
+      });
     });
     var sk = ov.querySelector('[data-skip]'); if (sk) sk.addEventListener('click', function () { ov.remove(); try { sessionStorage.setItem('mat1ano-sem-nome', '1'); } catch (e) { } cb(null); });
+    var lt = ov.querySelector('[data-later]'); if (lt) lt.addEventListener('click', function () { ov.remove(); try { sessionStorage.setItem('mat-conta-adiar', '1'); } catch (e) { } cb(player); });
   }
   function ensure(cb) {
-    var skipped = false; try { skipped = sessionStorage.getItem('mat1ano-sem-nome') === '1'; } catch (e) { }
-    if (player || skipped) { cb(player); return; }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { ask(cb); }); else ask(cb);
+    var skipped = false, later = false; try { skipped = sessionStorage.getItem('mat1ano-sem-nome') === '1'; later = sessionStorage.getItem('mat-conta-adiar') === '1'; } catch (e) { }
+    function go() {
+      if (skipped && !player) { cb(null); return; }
+      if (!player) { ask(cb); return; }
+      if (conta() || later || !SHEETS_URL) { cb(player); return; }
+      /* jogador deste aparelho ainda sem conta: se a folha já tiver contas, pede o PIN */
+      within(serverReady(), 3500, false).then(function (ok) { if (ok) askForm(cb, { upgrade: true }, true); else cb(player); });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
   }
 
   /* ---------- Voz de leitura: escolhe a voz portuguesa mais natural do aparelho ---------- */
@@ -658,7 +776,7 @@ var MAT1 = (function () {
     get player() { return player; }, suffix: suffix, prog: prog, summary: summary,
     report: report, recordMisto: recordMisto, logAttempt: logAttempt, flushLogs: flushLogs, sync: sync, EXTRA_SKILLS: EXTRA_SKILLS,
     skillStats: skillStats, weakSkills: weakSkills, domainMastery: domainMastery,
-    leaderboard: leaderboard, restore: restore, setPlayer: setPlayer, EMOJIS: EMOJIS,
+    leaderboard: leaderboard, restore: restore, pull: pull, onSync: onSync, conta: conta, _juntar: juntar_, setPlayer: setPlayer, EMOJIS: EMOJIS,
     clearPlayer: clearPlayer, shortName: shortName, ask: ask, ensure: ensure, toast: toast,
     online: function () { return !!SHEETS_URL; }
   };
