@@ -1703,7 +1703,8 @@ const extraActs = () => CFG.activities.filter(a => a.extra);
 const mainStars = () => mainActs().reduce((t, a) => t + actStars(a), 0);
 
 function renderTop() {
-  const back = `<a class="pill" href="../index.html" aria-label="Voltar aos jogos">${ART.ui('back')} Jogos</a>`;
+  /* ../../ = página principal (games/); ../ = página do ano */
+  const back = `<a class="pill" href="../../" aria-label="Página principal dos jogos"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3.5 11.5L12 4l8.5 7.5M6 10v10h12V10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg> Início</a><a class="pill" href="../index.html" aria-label="Voltar aos jogos">${ART.ui('back')} Jogos</a>`;
   const home = screen === 'play' ? `<button class="pill" data-k="leave" type="button">${ART.ui('back')} ${esc(CFG.short || 'Início')}</button>` : back;
   const who = MAT1.player ? `<a class="pill who" href="../index.html" aria-label="Jogador: ${esc(MAT1.player.first)}. Ver o progresso">${esc(MAT1.player.first)} <span class="emo2">${esc(MAT1.player.emo || '')}</span></a>` : '';
   $('#top').innerHTML = `<div class="l">${home}</div><div class="r">${who}
